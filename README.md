@@ -11,8 +11,8 @@ downloads, history, Picture-in-Picture, fullscreen and a dark UI you can theme.
 
 ## Download
 
-Prebuilt binaries live in the [`release/`](release) folder of this repository
-(large files are stored with Git LFS):
+Grab the latest build from the [Releases page](https://github.com/ItzQu1n/Jaklyn-Browser/releases)
+(or the [`release/`](release) folder in the repository; large files there are stored with Git LFS):
 
 | Platform | File | Notes |
 | --- | --- | --- |
