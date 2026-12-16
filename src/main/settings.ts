@@ -1,0 +1,162 @@
+import { app } from 'electron';
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  CustomFont,
+  DEFAULT_SEARCH_ENGINE,
+  SEARCH_ENGINES,
+  Settings,
+  searchEngineById,
+} from '../shared/types';
+
+const DEFAULTS: Settings = {
+  topBarColor: '#26282f',
+  accentColor: '#7cc4ff',
+  fontFamily: 'system',
+  customFontName: null,
+  searchEngine: DEFAULT_SEARCH_ENGINE.id,
+};
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+const FONT_MIME: Record<string, string> = {
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+interface StoredFont {
+  name: string;
+  file: string;
+}
+
+interface StoredSettings extends Settings {
+  customFont: StoredFont | null;
+}
+
+/** Persists appearance settings (and the uploaded font) in the userData directory. */
+export class SettingsStore {
+  private readonly file: string;
+  private readonly fontsDir: string;
+  private values: StoredSettings;
+
+  constructor() {
+    this.file = path.join(app.getPath('userData'), 'settings.json');
+    this.fontsDir = path.join(app.getPath('userData'), 'fonts');
+    this.values = { ...DEFAULTS, customFont: null };
+
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8')) as Partial<StoredSettings>;
+      if (raw && typeof raw === 'object') {
+        if (typeof raw.topBarColor === 'string' && HEX_COLOR.test(raw.topBarColor)) {
+          this.values.topBarColor = raw.topBarColor;
+        }
+        if (typeof raw.accentColor === 'string' && HEX_COLOR.test(raw.accentColor)) {
+          this.values.accentColor = raw.accentColor;
+        }
+        if (typeof raw.fontFamily === 'string') this.values.fontFamily = raw.fontFamily;
+        if (typeof raw.searchEngine === 'string') {
+          this.values.searchEngine = searchEngineById(raw.searchEngine).id;
+        }
+
+        const font = raw.customFont as StoredFont | null | undefined;
+        if (
+          font &&
+          typeof font.name === 'string' &&
+          typeof font.file === 'string' &&
+          fs.existsSync(path.join(this.fontsDir, path.basename(font.file)))
+        ) {
+          this.values.customFont = { name: font.name, file: path.basename(font.file) };
+        }
+      }
+    } catch {
+      // First run or unreadable file: keep defaults.
+    }
+
+    if (this.values.fontFamily === 'custom' && !this.values.customFont) {
+      this.values.fontFamily = 'system';
+    }
+  }
+
+  get(): Settings {
+    return {
+      topBarColor: this.values.topBarColor,
+      accentColor: this.values.accentColor,
+      fontFamily: this.values.fontFamily,
+      customFontName: this.values.customFont?.name ?? null,
+      searchEngine: this.values.searchEngine,
+    };
+  }
+
+  update(patch: Partial<Settings>): Settings {
+    if (typeof patch.topBarColor === 'string' && HEX_COLOR.test(patch.topBarColor)) {
+      this.values.topBarColor = patch.topBarColor;
+    }
+    if (typeof patch.accentColor === 'string' && HEX_COLOR.test(patch.accentColor)) {
+      this.values.accentColor = patch.accentColor;
+    }
+    if (typeof patch.fontFamily === 'string') {
+      if (patch.fontFamily !== 'custom' || this.values.customFont) {
+        this.values.fontFamily = patch.fontFamily;
+      }
+    }
+    if (typeof patch.searchEngine === 'string' && SEARCH_ENGINES.some((e) => e.id === patch.searchEngine)) {
+      this.values.searchEngine = patch.searchEngine;
+    }
+    this.save();
+    return this.get();
+  }
+
+  /** Store an uploaded font file and select it. */
+  saveFont(name: string, data: Uint8Array): Settings {
+    const ext = path.extname(name).toLowerCase();
+    if (!FONT_MIME[ext]) throw new Error(`Unsupported font type: ${ext || 'unknown'}`);
+
+    fs.mkdirSync(this.fontsDir, { recursive: true });
+    for (const existing of fs.readdirSync(this.fontsDir)) {
+      fs.rmSync(path.join(this.fontsDir, existing), { force: true });
+    }
+
+    const file = `custom-font${ext}`;
+    fs.writeFileSync(path.join(this.fontsDir, file), Buffer.from(data));
+    this.values.customFont = { name: path.basename(name), file };
+    this.values.fontFamily = 'custom';
+    this.save();
+    return this.get();
+  }
+
+  removeFont(): Settings {
+    this.values.customFont = null;
+    if (this.values.fontFamily === 'custom') this.values.fontFamily = 'system';
+    try {
+      fs.rmSync(this.fontsDir, { recursive: true, force: true });
+    } catch {
+      // Nothing to remove.
+    }
+    this.save();
+    return this.get();
+  }
+
+  getFont(): CustomFont | null {
+    const font = this.values.customFont;
+    if (!font) return null;
+
+    try {
+      const data = fs.readFileSync(path.join(this.fontsDir, font.file));
+      const mime = FONT_MIME[path.extname(font.file).toLowerCase()] ?? 'application/octet-stream';
+      return { name: font.name, dataUrl: `data:${mime};base64,${data.toString('base64')}` };
+    } catch {
+      return null;
+    }
+  }
+
+  private save(): void {
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      fs.writeFileSync(this.file, JSON.stringify(this.values, null, 2));
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+    }
+  }
+}

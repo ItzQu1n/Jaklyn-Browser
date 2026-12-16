@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+
+# Only the final binaries are kept from release builds
+release/*
+!release/*.AppImage
+!release/*.exe

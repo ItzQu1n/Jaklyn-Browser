@@ -1,0 +1,136 @@
+// Shared types between the main process, preload and renderer.
+
+/** Height of the browser chrome (tab strip + toolbar) in CSS pixels. */
+export const CHROME_HEIGHT = 86;
+
+/** Size of the downloads panel overlaid under the toolbar. */
+export const DOWNLOADS_PANEL_HEIGHT = 320;
+export const DOWNLOADS_PANEL_WIDTH = 340;
+
+/** Size of the history panel overlaid under the toolbar. */
+export const HISTORY_PANEL_HEIGHT = 420;
+export const HISTORY_PANEL_WIDTH = 420;
+
+/** Size of the settings panel overlaid under the toolbar. */
+export const SETTINGS_PANEL_HEIGHT = 400;
+export const SETTINGS_PANEL_WIDTH = 420;
+
+/** Which overlay panel is open under the toolbar. */
+export type PanelMode = 'none' | 'downloads' | 'history' | 'settings';
+
+/** A selectable search engine. */
+export interface SearchEngine {
+  id: string;
+  name: string;
+  /** Search URL prefix; the query is appended URL-encoded. */
+  searchUrl: string;
+}
+
+export const SEARCH_ENGINES: SearchEngine[] = [
+  { id: 'duckduckgo', name: 'DuckDuckGo', searchUrl: 'https://duckduckgo.com/?q=' },
+  { id: 'google', name: 'Google', searchUrl: 'https://www.google.com/search?q=' },
+  { id: 'bing', name: 'Bing', searchUrl: 'https://www.bing.com/search?q=' },
+  { id: 'brave', name: 'Brave Search', searchUrl: 'https://search.brave.com/search?q=' },
+  { id: 'ecosia', name: 'Ecosia', searchUrl: 'https://www.ecosia.org/search?q=' },
+  { id: 'qwant', name: 'Qwant', searchUrl: 'https://www.qwant.com/?q=' },
+  { id: 'startpage', name: 'Startpage', searchUrl: 'https://www.startpage.com/sp/search?query=' },
+  { id: 'yahoo', name: 'Yahoo', searchUrl: 'https://search.yahoo.com/search?p=' },
+];
+
+export const DEFAULT_SEARCH_ENGINE = SEARCH_ENGINES[0];
+
+export function searchEngineById(id: string): SearchEngine {
+  return SEARCH_ENGINES.find((engine) => engine.id === id) ?? DEFAULT_SEARCH_ENGINE;
+}
+
+/** User-configurable appearance settings, persisted between sessions. */
+export interface Settings {
+  topBarColor: string;
+  accentColor: string;
+  /** 'system', a CSS font family name, or 'custom' for the uploaded font. */
+  fontFamily: string;
+  customFontName: string | null;
+  /** Id of the selected search engine. */
+  searchEngine: string;
+}
+
+export interface CustomFont {
+  name: string;
+  /** base64 data URL ready for the FontFace API. */
+  dataUrl: string;
+}
+
+export interface TabState {
+  id: number;
+  title: string;
+  url: string;
+  favicon: string | null;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+export type DownloadStatus = 'progressing' | 'completed' | 'cancelled' | 'interrupted';
+
+export interface DownloadState {
+  id: string;
+  filename: string;
+  url: string;
+  savePath: string;
+  totalBytes: number;
+  receivedBytes: number;
+  state: DownloadStatus;
+  paused: boolean;
+}
+
+export interface TabListState {
+  tabs: TabState[];
+  activeId: number | null;
+}
+
+export interface HistoryEntry {
+  url: string;
+  title: string;
+  visitedAt: number;
+  visits: number;
+}
+
+export interface InitState extends TabListState {
+  downloads: DownloadState[];
+}
+
+/** API exposed to the chrome UI and the downloads panel by the preload script. */
+export interface JaklynApi {
+  getInitState(): Promise<InitState>;
+  newTab(url?: string): Promise<void>;
+  closeTab(id: number): Promise<void>;
+  activateTab(id: number): Promise<void>;
+  navigate(url: string): Promise<void>;
+  back(): Promise<void>;
+  forward(): Promise<void>;
+  reload(): Promise<void>;
+  stop(): Promise<void>;
+  popOutMedia(): Promise<void>;
+  openDownloadsFolder(): Promise<void>;
+  getDownloads(): Promise<DownloadState[]>;
+  getHistory(): Promise<HistoryEntry[]>;
+  clearHistory(): Promise<void>;
+  getSettings(): Promise<Settings>;
+  updateSettings(patch: Partial<Settings>): Promise<Settings>;
+  getSearchEngines(): Promise<SearchEngine[]>;
+  getCustomFont(): Promise<CustomFont | null>;
+  uploadFont(name: string, data: ArrayBuffer): Promise<Settings>;
+  removeCustomFont(): Promise<Settings>;
+  toggleFullscreen(): Promise<void>;
+  setOpenPanel(panel: PanelMode): Promise<void>;
+  openDownloadedFile(path: string): Promise<void>;
+  showDownloadedFile(path: string): Promise<void>;
+  pauseDownload(id: string): Promise<void>;
+  resumeDownload(id: string): Promise<void>;
+  cancelDownload(id: string): Promise<void>;
+  onState(cb: (state: TabListState) => void): void;
+  onDownloads(cb: (downloads: DownloadState[]) => void): void;
+  onPanelState(cb: (panel: PanelMode) => void): void;
+  onSettings(cb: (settings: Settings) => void): void;
+  onFocusAddressBar(cb: () => void): void;
+}

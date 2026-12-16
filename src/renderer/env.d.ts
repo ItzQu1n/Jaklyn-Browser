@@ -1,0 +1,15 @@
+// Global types available to the renderer scripts (no imports, so they are
+// compiled as plain scripts instead of CommonJS modules).
+type TabState = import('../shared/types').TabState;
+type TabListState = import('../shared/types').TabListState;
+type DownloadState = import('../shared/types').DownloadState;
+type HistoryEntry = import('../shared/types').HistoryEntry;
+type PanelMode = import('../shared/types').PanelMode;
+type Settings = import('../shared/types').Settings;
+type CustomFont = import('../shared/types').CustomFont;
+type SearchEngine = import('../shared/types').SearchEngine;
+type JaklynApi = import('../shared/types').JaklynApi;
+
+interface Window {
+  jaklyn: JaklynApi;
+}

@@ -1,0 +1,65 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import {
+  CustomFont,
+  DownloadState,
+  HistoryEntry,
+  InitState,
+  JaklynApi,
+  PanelMode,
+  SearchEngine,
+  Settings,
+  TabListState,
+} from '../shared/types';
+
+const api: JaklynApi = {
+  getInitState: () => ipcRenderer.invoke('app:get-init') as Promise<InitState>,
+  newTab: (url?: string) => ipcRenderer.invoke('tab:new', url) as Promise<void>,
+  closeTab: (id: number) => ipcRenderer.invoke('tab:close', id) as Promise<void>,
+  activateTab: (id: number) => ipcRenderer.invoke('tab:activate', id) as Promise<void>,
+  navigate: (url: string) => ipcRenderer.invoke('nav:go', url) as Promise<void>,
+  back: () => ipcRenderer.invoke('nav:back') as Promise<void>,
+  forward: () => ipcRenderer.invoke('nav:forward') as Promise<void>,
+  reload: () => ipcRenderer.invoke('nav:reload') as Promise<void>,
+  stop: () => ipcRenderer.invoke('nav:stop') as Promise<void>,
+  popOutMedia: () => ipcRenderer.invoke('media:popout') as Promise<void>,
+  openDownloadsFolder: () => ipcRenderer.invoke('downloads:open-folder') as Promise<void>,
+  getDownloads: () => ipcRenderer.invoke('downloads:get') as Promise<DownloadState[]>,
+  getHistory: () => ipcRenderer.invoke('history:get') as Promise<HistoryEntry[]>,
+  clearHistory: () => ipcRenderer.invoke('history:clear') as Promise<void>,
+  getSettings: () => ipcRenderer.invoke('settings:get') as Promise<Settings>,
+  updateSettings: (patch: Partial<Settings>) =>
+    ipcRenderer.invoke('settings:update', patch) as Promise<Settings>,
+  getSearchEngines: () =>
+    ipcRenderer.invoke('search-engines:get') as Promise<SearchEngine[]>,
+  getCustomFont: () => ipcRenderer.invoke('settings:get-font') as Promise<CustomFont | null>,
+  uploadFont: (name: string, data: ArrayBuffer) =>
+    ipcRenderer.invoke('settings:upload-font', name, data) as Promise<Settings>,
+  removeCustomFont: () => ipcRenderer.invoke('settings:remove-font') as Promise<Settings>,
+  toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen') as Promise<void>,
+  setOpenPanel: (panel: PanelMode) =>
+    ipcRenderer.invoke('chrome:open-panel', panel) as Promise<void>,
+  openDownloadedFile: (savePath: string) =>
+    ipcRenderer.invoke('downloads:open-file', savePath) as Promise<void>,
+  showDownloadedFile: (savePath: string) =>
+    ipcRenderer.invoke('downloads:show-file', savePath) as Promise<void>,
+  pauseDownload: (id: string) => ipcRenderer.invoke('downloads:pause', id) as Promise<void>,
+  resumeDownload: (id: string) => ipcRenderer.invoke('downloads:resume', id) as Promise<void>,
+  cancelDownload: (id: string) => ipcRenderer.invoke('downloads:cancel', id) as Promise<void>,
+  onState: (cb: (state: TabListState) => void) => {
+    ipcRenderer.on('state:update', (_event, state: TabListState) => cb(state));
+  },
+  onDownloads: (cb: (downloads: DownloadState[]) => void) => {
+    ipcRenderer.on('downloads:update', (_event, entries: DownloadState[]) => cb(entries));
+  },
+  onPanelState: (cb: (panel: PanelMode) => void) => {
+    ipcRenderer.on('panel:state', (_event, panel: PanelMode) => cb(panel));
+  },
+  onSettings: (cb: (settings: Settings) => void) => {
+    ipcRenderer.on('settings:update', (_event, settings: Settings) => cb(settings));
+  },
+  onFocusAddressBar: (cb: () => void) => {
+    ipcRenderer.on('shortcut:focus-address', () => cb());
+  },
+};
+
+contextBridge.exposeInMainWorld('jaklyn', api);

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https: http:; font-src 'self' data:"
+    />
+    <title>Jaklyn Browser</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="tabstrip">
+      <div id="tabs"></div>
+      <button id="new-tab" title="New tab (Ctrl+T)">+</button>
+    </div>
+
+    <div id="toolbar">
+      <button id="back" class="nav-btn" title="Back (Alt+Left)" disabled>←</button>
+      <button id="forward" class="nav-btn" title="Forward (Alt+Right)" disabled>→</button>
+      <button id="reload" class="nav-btn" title="Reload (Ctrl+R)">⟳</button>
+      <form id="address-form">
+        <input
+          id="address"
+          type="text"
+          placeholder="Search or enter address"
+          spellcheck="false"
+          autocomplete="off"
+        />
+      </form>
+      <button id="media-btn" class="nav-btn" title="Pop out media">⧉</button>
+      <button id="history-btn" class="nav-btn" title="History">◷</button>
+      <button id="downloads-btn" class="nav-btn" title="Downloads">⇩</button>
+      <button id="settings-btn" class="nav-btn" title="Settings">⚙</button>
+    </div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

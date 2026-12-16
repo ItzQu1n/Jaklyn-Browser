@@ -1,0 +1,48 @@
+{
+  "name": "jaklyn-browser",
+  "productName": "Jaklyn Browser",
+  "version": "0.1.0",
+  "description": "Jaklyn Browser - a minimal tabbed Electron browser",
+  "main": "dist/main/main.js",
+  "author": {
+    "name": "Jaklyn",
+    "email": "dev@jaklyn.local"
+  },
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.js",
+    "start": "npm run build && electron .",
+    "dev": "tsc --watch",
+    "dist": "npm run build && electron-builder --linux AppImage",
+    "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
+    "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2"
+  },
+  "build": {
+    "appId": "com.jaklyn.browser",
+    "productName": "Jaklyn Browser",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "synopsis": "Minimal tabbed web browser",
+      "description": "Jaklyn Browser is a small tabbed desktop web browser built with Electron."
+    },
+    "appImage": {
+      "artifactName": "Jaklyn-Browser-${version}-${arch}.AppImage"
+    }
+  }
+}

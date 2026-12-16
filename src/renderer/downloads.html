@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Downloads</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --accent: #7cc4ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: #26282f;
+        color: #e8e9ee;
+        font: 13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+        overflow: hidden;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        border-bottom: 1px solid #33363f;
+        font-weight: 600;
+      }
+      header button {
+        font: inherit;
+        color: var(--accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      #list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 6px;
+      }
+      .empty {
+        padding: 18px 10px;
+        color: #9aa0b0;
+        text-align: center;
+      }
+      .download {
+        padding: 10px;
+        border-radius: 8px;
+      }
+      .download:hover {
+        background: #31343d;
+      }
+      .name-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .name {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .meta {
+        color: #9aa0b0;
+        font-size: 11px;
+        flex: 0 0 auto;
+      }
+      .progress {
+        height: 4px;
+        margin: 8px 0;
+        border-radius: 2px;
+        background: #1e1f24;
+        overflow: hidden;
+      }
+      .progress > div {
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width 0.15s ease;
+      }
+      .download.failed .progress > div {
+        background: #ff7a7a;
+      }
+      .actions {
+        display: flex;
+        gap: 12px;
+        font-size: 12px;
+      }
+      .actions button {
+        font: inherit;
+        padding: 0;
+        color: var(--accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      .actions button.danger {
+        color: #ff7a7a;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>Downloads</span>
+      <button id="open-folder">Open folder</button>
+    </header>
+    <div id="list">
+      <div class="empty">No downloads yet.</div>
+    </div>
+    <script src="downloads.js"></script>
+  </body>
+</html>

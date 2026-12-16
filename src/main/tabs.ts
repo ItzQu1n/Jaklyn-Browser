@@ -1,0 +1,312 @@
+import { BrowserWindow, WebContents, WebContentsView } from 'electron';
+import { CHROME_HEIGHT, TabListState, TabState } from '../shared/types';
+import { toUrl } from './urls';
+
+export interface TabManagerOptions {
+  /** Absolute path to the local new-tab page. */
+  startPage: string;
+  onStateChanged: (state: TabListState) => void;
+  onFocusAddressBar: () => void;
+  /** Called when a tab navigates to a new page. */
+  onVisit?: (url: string, title: string) => void;
+  /** Called when a page's title becomes known or changes. */
+  onTitleUpdated?: (url: string, title: string) => void;
+  /** Called when the user presses F11 inside a page. */
+  onToggleFullscreen?: () => void;
+  /** Search URL prefix used when address bar input is not a URL. */
+  getSearchUrl?: () => string;
+  /** Query parameters for the local start page (accent color, search engine). */
+  getStartPageQuery?: () => Record<string, string>;
+  /** Preload script injected into each tab page (media overlay). */
+  tabPreload?: string;
+}
+
+interface Tab {
+  id: number;
+  view: WebContentsView;
+  title: string;
+  url: string;
+  favicon: string | null;
+  loading: boolean;
+}
+
+interface HistoryApi {
+  canGoBack(): boolean;
+  canGoForward(): boolean;
+  goBack(): void;
+  goForward(): void;
+}
+
+const POP_OUT_SCRIPT = `(() => {
+  const videos = [...document.querySelectorAll('video')];
+  if (!videos.length) return 'no-media';
+  const playing = videos.find((v) => !v.paused && !v.ended);
+  const target = playing || videos.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  if (document.pictureInPictureElement === target) return document.exitPictureInPicture();
+  return target.requestPictureInPicture().catch(() => {});
+})()`;
+
+export class TabManager {
+  private tabs = new Map<number, Tab>();
+  private order: number[] = [];
+  private activeId: number | null = null;
+  private nextId = 1;
+
+  constructor(
+    private readonly win: BrowserWindow,
+    private readonly opts: TabManagerOptions,
+  ) {}
+
+  getActiveId(): number | null {
+    return this.activeId;
+  }
+
+  getStates(): TabState[] {
+    return this.order.map((id) => {
+      const tab = this.tabs.get(id)!;
+      const history = this.history(tab.view.webContents);
+      return {
+        id: tab.id,
+        title: tab.title,
+        url: tab.url,
+        favicon: tab.favicon,
+        loading: tab.loading,
+        canGoBack: history.canGoBack(),
+        canGoForward: history.canGoForward(),
+      };
+    });
+  }
+
+  newTab(url?: string): void {
+    const id = this.nextId++;
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: this.opts.tabPreload,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+
+    const tab: Tab = { id, view, title: 'New Tab', url: '', favicon: null, loading: false };
+    this.tabs.set(id, tab);
+    this.order.push(id);
+    // Index 0 keeps tab views below chrome overlays (e.g. the downloads panel).
+    this.win.contentView.addChildView(view, 0);
+    this.wireTab(tab);
+
+    if (url) {
+      void view.webContents.loadURL(toUrl(url, this.searchUrl()));
+    } else {
+      void view.webContents.loadFile(this.opts.startPage, {
+        query: this.opts.getStartPageQuery?.(),
+      });
+    }
+
+    this.activateTab(id);
+  }
+
+  closeTab(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+
+    const index = this.order.indexOf(id);
+    this.win.contentView.removeChildView(tab.view);
+    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
+    this.tabs.delete(id);
+    this.order.splice(index, 1);
+
+    if (this.order.length === 0) {
+      this.activeId = null;
+      this.emit();
+      this.win.close();
+      return;
+    }
+
+    if (this.activeId === id) {
+      this.activeId = null;
+      const nextId = this.order[Math.min(index, this.order.length - 1)];
+      this.activateTab(nextId);
+      return;
+    }
+
+    this.emit();
+  }
+
+  activateTab(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+
+    if (this.activeId !== null && this.activeId !== id) {
+      this.tabs.get(this.activeId)?.view.setVisible(false);
+    }
+
+    this.activeId = id;
+    tab.view.setVisible(true);
+    this.layout();
+    tab.view.webContents.focus();
+    this.emit();
+  }
+
+  navigate(url: string): void {
+    const tab = this.activeTab();
+    if (!tab) return;
+    void tab.view.webContents.loadURL(toUrl(url, this.searchUrl()));
+  }
+
+  back(): void {
+    const tab = this.activeTab();
+    if (tab) this.history(tab.view.webContents).goBack();
+  }
+
+  forward(): void {
+    const tab = this.activeTab();
+    if (tab) this.history(tab.view.webContents).goForward();
+  }
+
+  reload(): void {
+    this.activeTab()?.view.webContents.reload();
+  }
+
+  stop(): void {
+    this.activeTab()?.view.webContents.stop();
+  }
+
+  /** Toggle Picture-in-Picture for the active tab's main video. */
+  popOutMedia(): void {
+    const tab = this.activeTab();
+    if (!tab) return;
+    void tab.view.webContents.executeJavaScript(POP_OUT_SCRIPT, true).catch(() => {});
+  }
+
+  /** In fullscreen the page covers the browser chrome as well. */
+  layout(): void {
+    const { width, height } = this.win.getContentBounds();
+    const top = this.win.isFullScreen() ? 0 : CHROME_HEIGHT;
+    const bounds = {
+      x: 0,
+      y: top,
+      width,
+      height: Math.max(0, height - top),
+    };
+    for (const tab of this.tabs.values()) {
+      tab.view.setBounds(bounds);
+    }
+  }
+
+  /** Reload open start pages so they pick up new accent/search settings. */
+  reloadStartPages(): void {
+    for (const tab of this.tabs.values()) {
+      if (!tab.url.startsWith('file://') || !tab.url.includes('start.html')) continue;
+      void tab.view.webContents.loadFile(this.opts.startPage, {
+        query: this.opts.getStartPageQuery?.(),
+      });
+    }
+  }
+
+  private searchUrl(): string {
+    return this.opts.getSearchUrl?.() ?? 'https://duckduckgo.com/?q=';
+  }
+
+  private activeTab(): Tab | undefined {
+    return this.activeId === null ? undefined : this.tabs.get(this.activeId);
+  }
+
+  private history(wc: WebContents): HistoryApi {
+    const nav = (wc as unknown as { navigationHistory?: HistoryApi }).navigationHistory;
+    if (nav) {
+      return {
+        canGoBack: () => nav.canGoBack(),
+        canGoForward: () => nav.canGoForward(),
+        goBack: () => nav.goBack(),
+        goForward: () => nav.goForward(),
+      };
+    }
+    return {
+      canGoBack: () => wc.canGoBack(),
+      canGoForward: () => wc.canGoForward(),
+      goBack: () => wc.goBack(),
+      goForward: () => wc.goForward(),
+    };
+  }
+
+  private wireTab(tab: Tab): void {
+    const wc = tab.view.webContents;
+
+    wc.setWindowOpenHandler(({ url }) => {
+      if (url) this.newTab(url);
+      return { action: 'deny' };
+    });
+
+    wc.on('did-start-loading', () => {
+      tab.loading = true;
+      this.emit();
+    });
+    wc.on('did-stop-loading', () => {
+      tab.loading = false;
+      this.emit();
+    });
+    wc.on('page-title-updated', (_event, title) => {
+      tab.title = title;
+      this.opts.onTitleUpdated?.(tab.url, title);
+      this.emit();
+    });
+    wc.on('page-favicon-updated', (_event, favicons) => {
+      tab.favicon = favicons[0] ?? null;
+      this.emit();
+    });
+    wc.on('did-navigate', (_event, url) => {
+      tab.url = url;
+      tab.favicon = null;
+      this.opts.onVisit?.(url, '');
+      this.emit();
+    });
+
+    wc.on('did-navigate-in-page', (_event, url) => {
+      tab.url = url;
+      this.emit();
+    });
+    wc.on('did-fail-load', (_event, code, _desc, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return; // -3 = dismissed/aborted
+      tab.loading = false;
+      this.emit();
+    });
+
+    // HTML5 fullscreen requested by the page (e.g. a video player).
+    wc.on('enter-html-full-screen', () => this.win.setFullScreen(true));
+    wc.on('leave-html-full-screen', () => this.win.setFullScreen(false));
+
+    wc.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      const ctrl = input.control || input.meta;
+      const key = input.key.toLowerCase();
+
+      if (input.key === 'F11') {
+        event.preventDefault();
+        this.opts.onToggleFullscreen?.();
+      } else if (ctrl && key === 't') {
+        event.preventDefault();
+        this.newTab();
+      } else if (ctrl && key === 'w') {
+        event.preventDefault();
+        if (this.activeId !== null) this.closeTab(this.activeId);
+      } else if (ctrl && key === 'l') {
+        event.preventDefault();
+        this.opts.onFocusAddressBar();
+      } else if (ctrl && key === 'r') {
+        event.preventDefault();
+        this.reload();
+      } else if (input.alt && input.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.back();
+      } else if (input.alt && input.key === 'ArrowRight') {
+        event.preventDefault();
+        this.forward();
+      }
+    });
+  }
+
+  private emit(): void {
+    this.opts.onStateChanged({ tabs: this.getStates(), activeId: this.activeId });
+  }
+}
