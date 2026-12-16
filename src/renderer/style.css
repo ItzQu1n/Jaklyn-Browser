@@ -8,6 +8,9 @@
   --text-dim: #9aa0b0;
   --accent: #7cc4ff;
   --danger: #ff7a7a;
+  --tabs-h: 36px;
+  --tools-h: 50px;
+  --tabs-w: 200px;
 }
 
 * {
@@ -26,6 +29,40 @@ body {
   user-select: none;
 }
 
+body {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: var(--tabs-h) var(--tools-h) 1fr;
+  grid-template-areas:
+    'tabs'
+    'tools'
+    'page';
+}
+
+body.toolbar-bottom {
+  grid-template-rows: var(--tabs-h) 1fr var(--tools-h);
+  grid-template-areas:
+    'tabs'
+    'page'
+    'tools';
+}
+
+body.tabs-left {
+  grid-template-columns: var(--tabs-w) 1fr;
+  grid-template-rows: var(--tools-h) 1fr;
+  grid-template-areas:
+    'tools tools'
+    'tabs page';
+}
+
+body.tabs-left.toolbar-bottom {
+  grid-template-columns: var(--tabs-w) 1fr;
+  grid-template-rows: 1fr var(--tools-h);
+  grid-template-areas:
+    'tabs page'
+    'tools tools';
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -37,10 +74,11 @@ button {
 /* ------- tab strip (36px) ------- */
 
 #tabstrip {
+  grid-area: tabs;
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  height: 36px;
+  min-height: 0;
   padding: 4px 8px 0;
   background: var(--bg);
 }
@@ -151,16 +189,51 @@ button {
   color: var(--text);
 }
 
+/* ------- vertical tab strip ------- */
+
+body.tabs-left #tabstrip {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--border);
+}
+
+body.tabs-left #tabs {
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.tabs-left .tab {
+  flex: 0 0 32px;
+  width: 100%;
+  max-width: none;
+  border-radius: 8px;
+}
+
+body.tabs-left #new-tab {
+  margin: 0;
+  align-self: flex-start;
+}
+
 /* ------- toolbar (50px) ------- */
 
 #toolbar {
+  grid-area: tools;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 50px;
   padding: 0 10px;
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
+}
+
+body.toolbar-bottom #toolbar {
+  border-bottom: none;
+  border-top: 1px solid var(--border);
 }
 
 .nav-btn {

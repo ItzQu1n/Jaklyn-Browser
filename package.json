@@ -15,12 +15,15 @@
     "dev": "tsc --watch",
     "dist": "npm run build && electron-builder --linux AppImage",
     "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
-    "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false"
+    "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
+    "test": "npm run build && node tests/renderer-test.js",
+    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
+    "jsdom": "^31.3.0",
     "typescript": "^5.7.2"
   },
   "build": {
@@ -35,7 +38,9 @@
       "package.json"
     ],
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Network",
       "icon": "build/icon.png",
       "synopsis": "Minimal tabbed web browser",

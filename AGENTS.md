@@ -7,7 +7,7 @@ Jaklyn Browser: a minimal tabbed Electron browser in TypeScript.
 ## Conventions
 
 - Keep TypeScript strict; run `npm run build` after changes.
-- The browser chrome height is `CHROME_HEIGHT` in `src/shared/types.ts` and must match the CSS heights in `src/renderer/style.css` (tab strip 36px + toolbar 50px).
+- The browser chrome is a CSS grid in `src/renderer/style.css`; its sizes (`TAB_STRIP_HEIGHT`, `TOOLBAR_HEIGHT`, `TAB_STRIP_WIDTH`) live in `src/shared/types.ts`, and `chromeInsets()` there computes the page-area insets for the current toolbar/tab-strip placement. Renderer CSS variables and main-process bounds must stay in sync.
 - The downloads panel is a separate `WebContentsView` overlaid on the page (sizes in `src/shared/types.ts`), so it never pushes the page down. Tab views are added at index 0 to stay below overlays. The same view hosts the history and settings panels.
 - History is recorded by `src/main/history.ts` from tab navigations and persisted to `history.json` in the app's userData folder.
 - Appearance settings (top bar/accent colors, font, uploaded font file) and the search engine choice are persisted by `src/main/settings.ts` to `settings.json` + the `fonts/` folder in userData. Accent changes are broadcast to all renderers and the start page is reloaded with the new accent/search query.

@@ -25,6 +25,8 @@
     accentColor: '#7cc4ff',
     fontFamily: 'system',
     searchEngine: 'duckduckgo',
+    toolbarPosition: 'top' as ToolbarPosition,
+    tabStripPosition: 'top' as TabStripPosition,
   };
 
   let settings: Settings;
@@ -42,6 +44,8 @@
     fontName: $<HTMLSpanElement>('font-name'),
     removeFont: $<HTMLButtonElement>('remove-font'),
     searchEngine: $<HTMLSelectElement>('search-engine'),
+    toolbarPosition: $<HTMLSelectElement>('toolbar-position'),
+    tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
     reset: $<HTMLButtonElement>('reset'),
   };
 
@@ -78,6 +82,8 @@
     els.accent.value = settings.accentColor;
     els.fontName.textContent = settings.customFontName ?? 'No custom font uploaded';
     els.removeFont.disabled = !settings.customFontName;
+    els.toolbarPosition.value = settings.toolbarPosition;
+    els.tabStripPosition.value = settings.tabStripPosition;
     buildFontOptions();
     buildSearchEngineOptions();
     document.documentElement.style.setProperty('--accent', settings.accentColor);
@@ -103,6 +109,12 @@
   els.font.addEventListener('change', () => queueUpdate({ fontFamily: els.font.value }));
   els.searchEngine.addEventListener('change', () =>
     queueUpdate({ searchEngine: els.searchEngine.value }),
+  );
+  els.toolbarPosition.addEventListener('change', () =>
+    queueUpdate({ toolbarPosition: els.toolbarPosition.value as ToolbarPosition }),
+  );
+  els.tabStripPosition.addEventListener('change', () =>
+    queueUpdate({ tabStripPosition: els.tabStripPosition.value as TabStripPosition }),
   );
 
   els.upload.addEventListener('change', () => {

@@ -59,6 +59,10 @@
       .row label {
         flex: 1;
       }
+      .row select {
+        width: 150px;
+        flex: 0 0 150px;
+      }
       input[type='color'] {
         width: 44px;
         height: 28px;
@@ -152,6 +156,24 @@
           <button id="remove-font" class="button" disabled>Remove</button>
         </div>
         <div class="hint">Uploads accept .ttf, .otf, .woff and .woff2 files.</div>
+      </section>
+
+      <section>
+        <h2>Layout</h2>
+        <div class="row select-row">
+          <label for="toolbar-position">Address bar &amp; tools</label>
+          <select id="toolbar-position">
+            <option value="top">Top</option>
+            <option value="bottom">Bottom</option>
+          </select>
+        </div>
+        <div class="row select-row">
+          <label for="tab-strip-position">Tabs</label>
+          <select id="tab-strip-position">
+            <option value="top">Top</option>
+            <option value="left">Left side</option>
+          </select>
+        </div>
       </section>
 
       <section>

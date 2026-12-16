@@ -37,6 +37,9 @@ function applySettings(values: Settings): void {
   root.setProperty('--bg', shade(values.topBarColor, 0.85));
   root.setProperty('--accent', values.accentColor);
 
+  document.body.classList.toggle('toolbar-bottom', values.toolbarPosition === 'bottom');
+  document.body.classList.toggle('tabs-left', values.tabStripPosition === 'left');
+
   if (values.fontFamily === 'custom') {
     document.body.style.fontFamily = "'JaklynCustom', system-ui, sans-serif";
   } else if (values.fontFamily === 'system') {

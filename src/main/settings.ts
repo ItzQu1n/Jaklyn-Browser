@@ -15,6 +15,8 @@ const DEFAULTS: Settings = {
   fontFamily: 'system',
   customFontName: null,
   searchEngine: DEFAULT_SEARCH_ENGINE.id,
+  toolbarPosition: 'top',
+  tabStripPosition: 'top',
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -59,6 +61,12 @@ export class SettingsStore {
         if (typeof raw.searchEngine === 'string') {
           this.values.searchEngine = searchEngineById(raw.searchEngine).id;
         }
+        if (raw.toolbarPosition === 'top' || raw.toolbarPosition === 'bottom') {
+          this.values.toolbarPosition = raw.toolbarPosition;
+        }
+        if (raw.tabStripPosition === 'top' || raw.tabStripPosition === 'left') {
+          this.values.tabStripPosition = raw.tabStripPosition;
+        }
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -86,6 +94,8 @@ export class SettingsStore {
       fontFamily: this.values.fontFamily,
       customFontName: this.values.customFont?.name ?? null,
       searchEngine: this.values.searchEngine,
+      toolbarPosition: this.values.toolbarPosition,
+      tabStripPosition: this.values.tabStripPosition,
     };
   }
 
@@ -103,6 +113,12 @@ export class SettingsStore {
     }
     if (typeof patch.searchEngine === 'string' && SEARCH_ENGINES.some((e) => e.id === patch.searchEngine)) {
       this.values.searchEngine = patch.searchEngine;
+    }
+    if (patch.toolbarPosition === 'top' || patch.toolbarPosition === 'bottom') {
+      this.values.toolbarPosition = patch.toolbarPosition;
+    }
+    if (patch.tabStripPosition === 'top' || patch.tabStripPosition === 'left') {
+      this.values.tabStripPosition = patch.tabStripPosition;
     }
     this.save();
     return this.get();

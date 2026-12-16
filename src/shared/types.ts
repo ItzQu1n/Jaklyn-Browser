@@ -1,7 +1,34 @@
 // Shared types between the main process, preload and renderer.
 
-/** Height of the browser chrome (tab strip + toolbar) in CSS pixels. */
-export const CHROME_HEIGHT = 86;
+/** Dimensions of the browser chrome parts in CSS pixels. */
+export const TAB_STRIP_HEIGHT = 36;
+export const TOOLBAR_HEIGHT = 50;
+export const TAB_STRIP_WIDTH = 200;
+
+export type ToolbarPosition = 'top' | 'bottom';
+export type TabStripPosition = 'top' | 'left';
+
+export interface ChromeLayout {
+  toolbarPosition: ToolbarPosition;
+  tabStripPosition: TabStripPosition;
+}
+
+/** Space the browser chrome takes around the page area. */
+export function chromeInsets(layout: ChromeLayout): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+} {
+  const tabsLeft = layout.tabStripPosition === 'left';
+  const toolbarTop = layout.toolbarPosition === 'top';
+  return {
+    top: (tabsLeft ? 0 : TAB_STRIP_HEIGHT) + (toolbarTop ? TOOLBAR_HEIGHT : 0),
+    bottom: toolbarTop ? 0 : TOOLBAR_HEIGHT,
+    left: tabsLeft ? TAB_STRIP_WIDTH : 0,
+    right: 0,
+  };
+}
 
 /** Size of the downloads panel overlaid under the toolbar. */
 export const DOWNLOADS_PANEL_HEIGHT = 320;
@@ -52,6 +79,10 @@ export interface Settings {
   customFontName: string | null;
   /** Id of the selected search engine. */
   searchEngine: string;
+  /** Where the address bar/toolbar sits. */
+  toolbarPosition: ToolbarPosition;
+  /** Whether tabs are a horizontal strip on top or a vertical strip on the left. */
+  tabStripPosition: TabStripPosition;
 }
 
 export interface CustomFont {

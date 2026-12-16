@@ -1,5 +1,10 @@
 import { BrowserWindow, WebContents, WebContentsView } from 'electron';
-import { CHROME_HEIGHT, TabListState, TabState } from '../shared/types';
+import {
+  chromeInsets,
+  ChromeLayout,
+  TabListState,
+  TabState,
+} from '../shared/types';
 import { toUrl } from './urls';
 
 export interface TabManagerOptions {
@@ -19,6 +24,8 @@ export interface TabManagerOptions {
   getStartPageQuery?: () => Record<string, string>;
   /** Preload script injected into each tab page (media overlay). */
   tabPreload?: string;
+  /** Current chrome layout (toolbar/tab strip placement). */
+  getChromeLayout?: () => ChromeLayout;
 }
 
 interface Tab {
@@ -182,13 +189,20 @@ export class TabManager {
   /** In fullscreen the page covers the browser chrome as well. */
   layout(): void {
     const { width, height } = this.win.getContentBounds();
-    const top = this.win.isFullScreen() ? 0 : CHROME_HEIGHT;
-    const bounds = {
-      x: 0,
-      y: top,
-      width,
-      height: Math.max(0, height - top),
-    };
+
+    let bounds = { x: 0, y: 0, width, height };
+    if (!this.win.isFullScreen()) {
+      const insets = chromeInsets(
+        this.opts.getChromeLayout?.() ?? { toolbarPosition: 'top', tabStripPosition: 'top' },
+      );
+      bounds = {
+        x: insets.left,
+        y: insets.top,
+        width: Math.max(0, width - insets.left - insets.right),
+        height: Math.max(0, height - insets.top - insets.bottom),
+      };
+    }
+
     for (const tab of this.tabs.values()) {
       tab.view.setBounds(bounds);
     }

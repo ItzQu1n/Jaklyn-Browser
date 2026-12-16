@@ -1,0 +1,358 @@
+// Headless checks for the renderers (chrome, downloads, history, settings) and the stores.
+// Run with: npm test
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const root = path.join(__dirname, '..');
+const results = [];
+const check = (name, ok) => results.push([name, ok]);
+
+function makeDom(htmlFile, apiFactory) {
+  const html = fs.readFileSync(path.join(root, 'dist/renderer', htmlFile), 'utf8');
+  const dom = new JSDOM(html, {
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+    url: 'file:///test/' + htmlFile,
+  });
+  const calls = [];
+  dom.window.jaklyn = apiFactory(calls);
+  const jsFile = htmlFile === 'index.html' ? 'renderer.js' : htmlFile.replace('.html', '.js');
+  dom.window.eval(fs.readFileSync(path.join(root, 'dist/renderer', jsFile), 'utf8'));
+  return { window: dom.window, doc: dom.window.document, calls };
+}
+
+const tick = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const defaultSettings = {
+  topBarColor: '#26282f',
+  accentColor: '#7cc4ff',
+  fontFamily: 'system',
+  customFontName: null,
+  searchEngine: 'duckduckgo',
+  toolbarPosition: 'top',
+  tabStripPosition: 'top',
+};
+
+const completed = { id: '1', filename: 'done.zip', url: 'https://x/done.zip', savePath: '/dl/done.zip', totalBytes: 100, receivedBytes: 100, state: 'completed', paused: false };
+const progressing = { id: '2', filename: 'busy.iso', url: 'https://x/busy.iso', savePath: '/dl/busy.iso', totalBytes: 200, receivedBytes: 50, state: 'progressing', paused: false };
+
+async function chromeTest() {
+  const { window, doc, calls } = makeDom('index.html', (calls) => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [{ id: 1, title: 'T', url: 'https://example.com', favicon: null, loading: false, canGoBack: false, canGoForward: false }],
+          activeId: 1,
+          downloads: [progressing],
+        });
+      }
+      if (name === 'getSettings') {
+        return Promise.resolve({ ...defaultSettings, topBarColor: '#303540', toolbarPosition: 'bottom', tabStripPosition: 'left' });
+      }
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  const click = (id) => doc.getElementById(id).dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+
+  click('new-tab');
+  click('back');
+  click('forward');
+  click('reload');
+  click('downloads-btn');
+  click('history-btn');
+  click('settings-btn');
+  click('media-btn');
+  const input = doc.getElementById('address');
+  input.value = 'example.com';
+  doc.getElementById('address-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F11', bubbles: true }));
+
+  const called = (name) => calls.some((c) => c[0] === name);
+  check('chrome: new tab button', called('newTab'));
+  check('chrome: back button', called('back'));
+  check('chrome: forward button', called('forward'));
+  check('chrome: reload button', called('reload'));
+  check('chrome: downloads button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'downloads'));
+  check('chrome: history button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'history'));
+  check('chrome: settings button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
+  check('chrome: media button pops out media', called('popOutMedia'));
+  check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
+  check('chrome: downloads badge for active download', doc.getElementById('downloads-btn').classList.contains('has-items'));
+  check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
+  check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
+  check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
+  check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+}
+
+async function downloadsPanelTest() {
+  let updateCb = null;
+  const { window, doc, calls } = makeDom('downloads.html', (calls) => ({
+    getDownloads: () => Promise.resolve([completed, progressing]),
+    onDownloads: (cb) => { updateCb = cb; },
+    getSettings: () => Promise.resolve({ ...defaultSettings, accentColor: '#ff0000' }),
+    onSettings: () => {},
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+    openDownloadedFile: (p) => { calls.push(['openDownloadedFile', p]); return Promise.resolve(); },
+    showDownloadedFile: () => Promise.resolve(),
+    pauseDownload: () => Promise.resolve(),
+    resumeDownload: () => Promise.resolve(),
+    cancelDownload: () => Promise.resolve(),
+    openDownloadsFolder: () => Promise.resolve(),
+  }));
+
+  await tick();
+  const rows = () => [...doc.querySelectorAll('.download')];
+  const rowFor = (name) => rows().find((r) => r.querySelector('.name').textContent === name);
+
+  check('downloads: rows rendered', rows().length === 2);
+  check('downloads: accent color applied', doc.documentElement.style.getPropertyValue('--accent') === '#ff0000');
+  check('downloads: completed has no progress line', !rowFor('done.zip').querySelector('.progress'));
+  check('downloads: active has progress line', !!rowFor('busy.iso').querySelector('.progress'));
+
+  const openBtn = [...rowFor('done.zip').querySelectorAll('.actions button')].find((b) => b.textContent === 'Open');
+  openBtn.click();
+  check('downloads: Open calls openDownloadedFile', calls.some((c) => c[0] === 'openDownloadedFile' && c[1] === '/dl/done.zip'));
+
+  updateCb([{ ...progressing, state: 'completed', receivedBytes: 200 }]);
+  check('downloads: progress line gone after completion', !rowFor('busy.iso').querySelector('.progress'));
+
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check('downloads: Escape closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
+}
+
+async function historyPanelTest() {
+  const entries = [
+    { url: 'https://example.com/', title: 'Example', visitedAt: Date.now() - 120000, visits: 2 },
+    { url: 'https://jaklyn.dev/docs', title: 'Jaklyn docs', visitedAt: Date.now() - 7200000, visits: 1 },
+  ];
+  const { window, doc, calls } = makeDom('history.html', (calls) => ({
+    getHistory: () => Promise.resolve(entries),
+    getSettings: () => Promise.resolve(defaultSettings),
+    onSettings: () => {},
+    clearHistory: () => { calls.push(['clearHistory']); return Promise.resolve(); },
+    navigate: (url) => { calls.push(['navigate', url]); return Promise.resolve(); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+  }));
+
+  await tick();
+  const rows = () => [...doc.querySelectorAll('.entry')];
+  check('history: entries rendered', rows().length === 2);
+  check('history: title shown', rows()[0].querySelector('.title').textContent === 'Example');
+
+  const search = doc.getElementById('search');
+  search.value = 'docs';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('history: search filters', rows().length === 1 && rows()[0].querySelector('.url').textContent.includes('jaklyn.dev'));
+
+  rows()[0].click();
+  check('history: entry click navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'https://jaklyn.dev/docs'));
+  check('history: entry click closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
+
+  search.value = '';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  doc.getElementById('clear').click();
+  await tick();
+  check('history: clear all', calls.some((c) => c[0] === 'clearHistory') && rows().length === 0);
+}
+
+async function settingsPanelTest() {
+  let settings = { ...defaultSettings };
+  const { window, doc, calls } = makeDom('settings.html', (calls) => ({
+    getSettings: () => Promise.resolve(settings),
+    getSearchEngines: () => Promise.resolve([
+      { id: 'duckduckgo', name: 'DuckDuckGo', searchUrl: 'https://duckduckgo.com/?q=' },
+      { id: 'google', name: 'Google', searchUrl: 'https://www.google.com/search?q=' },
+    ]),
+    updateSettings: (patch) => { calls.push(['updateSettings', patch]); settings = { ...settings, ...patch }; return Promise.resolve(settings); },
+    uploadFont: (name, data) => {
+      calls.push(['uploadFont', name, data.byteLength]);
+      settings = { ...settings, fontFamily: 'custom', customFontName: name };
+      return Promise.resolve(settings);
+    },
+    removeCustomFont: () => {
+      calls.push(['removeCustomFont']);
+      settings = { ...settings, fontFamily: 'system', customFontName: null };
+      return Promise.resolve(settings);
+    },
+    setOpenPanel: () => Promise.resolve(),
+  }));
+
+  await tick();
+  const fontSelect = doc.getElementById('font-family');
+  const options = [...fontSelect.options].map((o) => o.value);
+  check('settings: popular fonts listed', options.includes('Arial') && options.includes('Georgia') && options.includes('monospace'));
+  check('settings: no custom option without upload', !options.includes('custom'));
+  check('settings: remove disabled without font', doc.getElementById('remove-font').disabled);
+
+  const topbar = doc.getElementById('topbar-color');
+  topbar.value = '#112233';
+  topbar.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await tick(300);
+  check('settings: color change saved', calls.some((c) => c[0] === 'updateSettings' && c[1].topBarColor === '#112233'));
+
+  fontSelect.value = 'Georgia';
+  fontSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: font change saved', calls.some((c) => c[0] === 'updateSettings' && c[1].fontFamily === 'Georgia'));
+
+  const engineSelect = doc.getElementById('search-engine');
+  check('settings: search engines listed', [...engineSelect.options].map((o) => o.value).join(',') === 'duckduckgo,google');
+  engineSelect.value = 'google';
+  engineSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: search engine change saved', calls.some((c) => c[0] === 'updateSettings' && c[1].searchEngine === 'google'));
+
+  const toolbarSelect = doc.getElementById('toolbar-position');
+  toolbarSelect.value = 'bottom';
+  toolbarSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: toolbar position saved', calls.some((c) => c[0] === 'updateSettings' && c[1].toolbarPosition === 'bottom'));
+
+  const tabStripSelect = doc.getElementById('tab-strip-position');
+  tabStripSelect.value = 'left';
+  tabStripSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: tab strip position saved', calls.some((c) => c[0] === 'updateSettings' && c[1].tabStripPosition === 'left'));
+
+  const upload = doc.getElementById('font-upload');
+  const file = new window.File([new Uint8Array([1, 2, 3, 4])], 'MyFont.ttf');
+  if (!file.arrayBuffer) file.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3, 4]).buffer);
+  Object.defineProperty(upload, 'files', { value: [file], configurable: true });
+  upload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: font upload sent to main', calls.some((c) => c[0] === 'uploadFont' && c[1] === 'MyFont.ttf' && c[2] === 4));
+  check('settings: custom font option appears', [...fontSelect.options].some((o) => o.value === 'custom'));
+  check('settings: remove enabled after upload', !doc.getElementById('remove-font').disabled);
+
+  doc.getElementById('remove-font').click();
+  await tick();
+  check('settings: remove font', calls.some((c) => c[0] === 'removeCustomFont'));
+}
+
+function historyStoreTest() {
+  const userData = path.join(root, '.test-history');
+  fs.rmSync(userData, { recursive: true, force: true });
+
+  const Module = require('module');
+  const original = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => userData } };
+    return original.call(this, request, ...rest);
+  };
+  const { HistoryStore } = require(path.join(root, 'dist/main/history.js'));
+  Module._load = original;
+
+  const store = new HistoryStore();
+  store.visit('https://example.com/', '');
+  store.visit('https://example.com/', '');
+  store.updateTitle('https://example.com/', 'Example Domain');
+  store.visit('https://jaklyn.dev/', 'Jaklyn');
+  store.visit('file:///start.html', 'Start page');
+  store.visit('about:blank', '');
+
+  const list = store.list();
+  check('history store: http(s) pages recorded, others ignored', list.length === 2);
+  check('history store: repeat visits merged', list.find((e) => e.url === 'https://example.com/').visits === 2);
+  check('history store: title updated', list.find((e) => e.url === 'https://example.com/').title === 'Example Domain');
+
+  store.flush();
+  const reloaded = new HistoryStore();
+  check('history store: persisted across restarts', reloaded.list().length === 2);
+
+  reloaded.clear();
+  check('history store: cleared', new HistoryStore().list().length === 0);
+  fs.rmSync(userData, { recursive: true, force: true });
+}
+
+function settingsStoreTest() {
+  const userData = path.join(root, '.test-settings');
+  fs.rmSync(userData, { recursive: true, force: true });
+
+  const Module = require('module');
+  const original = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => userData } };
+    return original.call(this, request, ...rest);
+  };
+  const { SettingsStore } = require(path.join(root, 'dist/main/settings.js'));
+  Module._load = original;
+
+  const store = new SettingsStore();
+  check('settings store: defaults', store.get().topBarColor === '#26282f' && store.get().fontFamily === 'system');
+  check('settings store: default search engine', store.get().searchEngine === 'duckduckgo');
+  check('settings store: default layout', store.get().toolbarPosition === 'top' && store.get().tabStripPosition === 'top');
+
+  store.update({ topBarColor: '#101820', accentColor: '#ff8800' });
+  store.update({ topBarColor: 'not-a-color' });
+  check('settings store: valid colors kept, invalid ignored', store.get().topBarColor === '#101820' && store.get().accentColor === '#ff8800');
+
+  store.update({ searchEngine: 'google' });
+  store.update({ searchEngine: 'not-an-engine' });
+  check('settings store: search engine validated', store.get().searchEngine === 'google');
+
+  store.update({ toolbarPosition: 'bottom', tabStripPosition: 'left' });
+  store.update({ toolbarPosition: 'middle', tabStripPosition: 'right' });
+  check('settings store: layout validated', store.get().toolbarPosition === 'bottom' && store.get().tabStripPosition === 'left');
+
+  store.saveFont('MyFont.ttf', new Uint8Array([1, 2, 3]));
+  check('settings store: uploaded font becomes active', store.get().fontFamily === 'custom' && store.get().customFontName === 'MyFont.ttf');
+  check('settings store: font data URL served', store.getFont()?.dataUrl.startsWith('data:font/ttf;base64,'));
+
+  const reloaded = new SettingsStore();
+  check('settings store: persisted across restarts', reloaded.get().topBarColor === '#101820' && reloaded.getFont()?.name === 'MyFont.ttf');
+  check('settings store: search engine persisted', reloaded.get().searchEngine === 'google');
+  check('settings store: layout persisted', reloaded.get().toolbarPosition === 'bottom' && reloaded.get().tabStripPosition === 'left');
+
+  reloaded.removeFont();
+  check('settings store: font removed', new SettingsStore().get().customFontName === null);
+  fs.rmSync(userData, { recursive: true, force: true });
+}
+
+function urlsTest() {
+  const { toUrl } = require(path.join(root, 'dist/main/urls.js'));
+  check('urls: domain gets https', toUrl('example.com', 'https://duckduckgo.com/?q=') === 'https://example.com');
+  check('urls: scheme kept', toUrl('https://a.dev/x', 'https://duckduckgo.com/?q=') === 'https://a.dev/x');
+  check('urls: search uses selected engine', toUrl('hello world', 'https://www.google.com/search?q=') === 'https://www.google.com/search?q=hello%20world');
+}
+
+function layoutTest() {
+  const { chromeInsets } = require(path.join(root, 'dist/shared/types.js'));
+  const top = chromeInsets({ toolbarPosition: 'top', tabStripPosition: 'top' });
+  check('layout: default insets', top.top === 86 && top.bottom === 0 && top.left === 0);
+  const bottom = chromeInsets({ toolbarPosition: 'bottom', tabStripPosition: 'top' });
+  check('layout: bottom toolbar insets', bottom.top === 36 && bottom.bottom === 50 && bottom.left === 0);
+  const left = chromeInsets({ toolbarPosition: 'top', tabStripPosition: 'left' });
+  check('layout: left tabs insets', left.top === 50 && left.left === 200 && left.bottom === 0);
+  const both = chromeInsets({ toolbarPosition: 'bottom', tabStripPosition: 'left' });
+  check('layout: left tabs + bottom toolbar', both.top === 0 && both.bottom === 50 && both.left === 200);
+}
+
+function preloadSafetyTest() {
+  for (const name of ['preload.js', 'media-overlay.js']) {
+    const preload = fs.readFileSync(path.join(root, 'dist/preload', name), 'utf8');
+    check(`preload ${name}: no relative requires (sandbox-safe)`, !/require\(['"]\.\.?\//.test(preload));
+  }
+  const renderer = fs.readFileSync(path.join(root, 'dist/renderer/renderer.js'), 'utf8');
+  check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
+}
+
+(async () => {
+  await chromeTest();
+  await downloadsPanelTest();
+  await historyPanelTest();
+  await settingsPanelTest();
+  historyStoreTest();
+  settingsStoreTest();
+  urlsTest();
+  layoutTest();
+  preloadSafetyTest();
+
+  for (const [name, ok] of results) console.log((ok ? 'PASS' : 'FAIL') + '  ' + name);
+  const failed = results.filter(([, ok]) => !ok).length;
+  console.log(`\n${results.length - failed}/${results.length} checks passed`);
+  if (failed) process.exitCode = 1;
+})();

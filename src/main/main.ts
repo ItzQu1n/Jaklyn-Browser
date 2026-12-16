@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, Menu, WebContentsView } from 'electron';
 import * as path from 'path';
 import {
-  CHROME_HEIGHT,
+  chromeInsets,
+  ChromeLayout,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
@@ -74,6 +75,7 @@ function createWindow(): void {
       accent: currentSettings().accentColor,
       search: searchEngineById(currentSettings().searchEngine).searchUrl,
     }),
+    getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
   });
 
@@ -154,12 +156,23 @@ function toggleFullscreen(): void {
 function layoutPanel(): void {
   if (!win || !panelView) return;
   const { width, height } = win.getContentBounds();
+  const insets = win.isFullScreen()
+    ? { top: 0, bottom: 0, left: 0, right: 0 }
+    : chromeInsets(chromeLayout());
   const target = panelMode === 'none' ? PANEL_SIZES.downloads : PANEL_SIZES[panelMode];
   const panelWidth = Math.min(target.width, Math.max(0, width - 20));
-  const panelHeight = Math.min(target.height, Math.max(0, height - CHROME_HEIGHT - 10));
+  const panelHeight = Math.min(
+    target.height,
+    Math.max(0, height - insets.top - insets.bottom - 10),
+  );
+  // Sit under the toolbar when it is on top, above it when it is docked at the bottom.
+  const y =
+    insets.bottom > 0
+      ? Math.max(insets.top, height - insets.bottom - panelHeight)
+      : insets.top;
   panelView.setBounds({
     x: width - panelWidth - 10,
-    y: CHROME_HEIGHT,
+    y,
     width: panelWidth,
     height: panelHeight,
   });
@@ -188,6 +201,12 @@ function broadcastSettings(): void {
   win?.webContents.send('settings:update', values);
   panelView?.webContents.send('settings:update', values);
   tabs?.reloadStartPages();
+  relayout();
+}
+
+function chromeLayout(): ChromeLayout {
+  const values = currentSettings();
+  return { toolbarPosition: values.toolbarPosition, tabStripPosition: values.tabStripPosition };
 }
 
 function currentSettings(): Settings {
@@ -198,6 +217,8 @@ function currentSettings(): Settings {
       fontFamily: 'system',
       customFontName: null,
       searchEngine: 'duckduckgo',
+      toolbarPosition: 'top',
+      tabStripPosition: 'top',
     }
   );
 }

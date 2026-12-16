@@ -8,6 +8,8 @@ type PanelMode = import('../shared/types').PanelMode;
 type Settings = import('../shared/types').Settings;
 type CustomFont = import('../shared/types').CustomFont;
 type SearchEngine = import('../shared/types').SearchEngine;
+type ToolbarPosition = import('../shared/types').ToolbarPosition;
+type TabStripPosition = import('../shared/types').TabStripPosition;
 type JaklynApi = import('../shared/types').JaklynApi;
 
 interface Window {

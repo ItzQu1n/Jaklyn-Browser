@@ -31,8 +31,7 @@ click **More info** → **Run anyway**.
 - **History** - every visit recorded and persisted, with search and clear-all
 - **Media pop-out** - hover a video for a pop-out button (or use the toolbar button) to send it to Picture-in-Picture
 - **Fullscreen** - `F11`, including HTML5 fullscreen from pages
-- **Settings** - top bar & accent colors, UI font (system fonts or your own uploaded font file),
-  and a search engine picker (DuckDuckGo, Google, Bing, Brave, Ecosia, Qwant, Startpage, Yahoo)
+- **Settings** - top bar & accent colors (the accent applies across the chrome, panels and new-tab page), UI font (system fonts or your own uploaded font file), search engine picker (DuckDuckGo, Google, Bing, Brave, Ecosia, Qwant, Startpage, Yahoo), and layout: toolbar on top or bottom, tabs on top or as a left sidebar
 - **Dark UI** - favicons, loading spinners and per-tab titles
 
 ## Keyboard shortcuts
@@ -77,8 +76,12 @@ for icon/metadata embedding (the build still works without it, minus the icon).
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm run build` before sending a PR
-so the TypeScript stays clean.
+Issues and pull requests are welcome. Please run the tests before sending a PR:
+
+```bash
+npm test         # renderer + store unit tests (jsdom)
+npm run test:app # drives the real app headlessly (needs a Linux box without display needs)
+```
 
 ## License
 
