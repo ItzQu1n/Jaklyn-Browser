@@ -1,7 +1,7 @@
 {
   "name": "jaklyn-browser",
   "productName": "Jaklyn Browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Jaklyn Browser - a minimal tabbed Electron browser",
   "main": "dist/main/main.js",
   "author": {
