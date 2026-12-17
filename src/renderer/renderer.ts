@@ -2,24 +2,35 @@ const api = window.jaklyn;
 
 let tabs: TabState[] = [];
 let activeId: number | null = null;
+let bookmarks: BookmarkEntry[] = [];
 let addressFocused = false;
 let openPanel: PanelMode = 'none';
+
+const isPrivateWindow = new URLSearchParams(location.search).get('private') === '1';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 const els = {
   tabs: $<HTMLDivElement>('tabs'),
   newTab: $<HTMLButtonElement>('new-tab'),
+  privateBtn: $<HTMLButtonElement>('private-btn'),
   back: $<HTMLButtonElement>('back'),
   forward: $<HTMLButtonElement>('forward'),
   reload: $<HTMLButtonElement>('reload'),
   addressForm: $<HTMLFormElement>('address-form'),
   address: $<HTMLInputElement>('address'),
+  bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
+  bookmarksBtn: $<HTMLButtonElement>('bookmarks-btn'),
   mediaBtn: $<HTMLButtonElement>('media-btn'),
   historyBtn: $<HTMLButtonElement>('history-btn'),
   downloadsBtn: $<HTMLButtonElement>('downloads-btn'),
   settingsBtn: $<HTMLButtonElement>('settings-btn'),
 };
+
+if (isPrivateWindow) {
+  document.body.classList.add('private-window');
+  document.title = 'Jaklyn Browser (Private)';
+}
 
 let loadedCustomFont: string | null = null;
 
@@ -75,6 +86,12 @@ function refreshCustomFont(values: Settings): void {
 }
 
 const activeTab = (): TabState | undefined => tabs.find((tab) => tab.id === activeId);
+
+function toggleActiveBookmark(): void {
+  const tab = activeTab();
+  if (!tab || !/^https?:/.test(tab.url)) return;
+  void api.toggleBookmark(tab.url, tab.title);
+}
 
 const isStartPage = (url: string): boolean => url.startsWith('file://');
 
@@ -147,6 +164,10 @@ function renderToolbar(): void {
   els.reload.textContent = tab?.loading ? '×' : '⟳';
   els.reload.title = tab?.loading ? 'Stop loading' : 'Reload (Ctrl+R)';
 
+  const starred = tab ? bookmarks.some((bookmark) => bookmark.url === tab.url) : false;
+  els.bookmarkBtn.textContent = starred ? '★' : '☆';
+  els.bookmarkBtn.title = starred ? 'Remove bookmark (Ctrl+D)' : 'Bookmark this page (Ctrl+D)';
+
   if (!addressFocused) {
     els.address.value = tab ? displayUrl(tab.url) : '';
   }
@@ -162,10 +183,15 @@ function applyState(state: TabListState): void {
 /* ---------- events ---------- */
 
 els.newTab.addEventListener('click', () => void api.newTab());
+els.privateBtn.addEventListener('click', () => void api.newPrivateWindow());
 
 els.back.addEventListener('click', () => void api.back());
 els.forward.addEventListener('click', () => void api.forward());
 els.mediaBtn.addEventListener('click', () => void api.popOutMedia());
+els.bookmarkBtn.addEventListener('click', () => toggleActiveBookmark());
+els.bookmarksBtn.addEventListener('click', () => {
+  void api.setOpenPanel(openPanel === 'bookmarks' ? 'none' : 'bookmarks');
+});
 els.reload.addEventListener('click', () => {
   const tab = activeTab();
   void (tab?.loading ? api.stop() : api.reload());
@@ -207,7 +233,8 @@ document.addEventListener('click', (event) => {
   if (
     !els.downloadsBtn.contains(target) &&
     !els.historyBtn.contains(target) &&
-    !els.settingsBtn.contains(target)
+    !els.settingsBtn.contains(target) &&
+    !els.bookmarksBtn.contains(target)
   ) {
     void api.setOpenPanel('none');
   }
@@ -220,6 +247,12 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'F11') {
     event.preventDefault();
     void api.toggleFullscreen();
+  } else if (ctrl && event.shiftKey && key === 'n') {
+    event.preventDefault();
+    void api.newPrivateWindow();
+  } else if (ctrl && key === 'd') {
+    event.preventDefault();
+    toggleActiveBookmark();
   } else if (ctrl && key === 't') {
     event.preventDefault();
     void api.newTab();
@@ -253,9 +286,15 @@ api.onSettings((values) => {
   refreshCustomFont(values);
 });
 
+api.onBookmarks((entries) => {
+  bookmarks = entries;
+  renderToolbar();
+});
+
 api.onFocusAddressBar(() => els.address.focus());
 
 void api.getInitState().then((state) => {
+  bookmarks = state.bookmarks ?? [];
   applyState(state);
   const hasActive = state.downloads.some((entry) => entry.state === 'progressing');
   els.downloadsBtn.classList.toggle('has-items', hasActive);

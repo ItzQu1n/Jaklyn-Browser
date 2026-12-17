@@ -38,12 +38,16 @@ export const DOWNLOADS_PANEL_WIDTH = 340;
 export const HISTORY_PANEL_HEIGHT = 420;
 export const HISTORY_PANEL_WIDTH = 420;
 
+/** Size of the bookmarks panel overlaid under the toolbar. */
+export const BOOKMARKS_PANEL_HEIGHT = 420;
+export const BOOKMARKS_PANEL_WIDTH = 420;
+
 /** Size of the settings panel overlaid under the toolbar. */
 export const SETTINGS_PANEL_HEIGHT = 400;
 export const SETTINGS_PANEL_WIDTH = 420;
 
 /** Which overlay panel is open under the toolbar. */
-export type PanelMode = 'none' | 'downloads' | 'history' | 'settings';
+export type PanelMode = 'none' | 'downloads' | 'history' | 'settings' | 'bookmarks';
 
 /** A selectable search engine. */
 export interface SearchEngine {
@@ -126,8 +130,15 @@ export interface HistoryEntry {
   visits: number;
 }
 
+export interface BookmarkEntry {
+  url: string;
+  title: string;
+  addedAt: number;
+}
+
 export interface InitState extends TabListState {
   downloads: DownloadState[];
+  bookmarks: BookmarkEntry[];
 }
 
 /** API exposed to the chrome UI and the downloads panel by the preload script. */
@@ -146,6 +157,10 @@ export interface JaklynApi {
   getDownloads(): Promise<DownloadState[]>;
   getHistory(): Promise<HistoryEntry[]>;
   clearHistory(): Promise<void>;
+  getBookmarks(): Promise<BookmarkEntry[]>;
+  toggleBookmark(url: string, title: string): Promise<BookmarkEntry[]>;
+  removeBookmark(url: string): Promise<BookmarkEntry[]>;
+  newPrivateWindow(): Promise<void>;
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   getSearchEngines(): Promise<SearchEngine[]>;
@@ -163,5 +178,6 @@ export interface JaklynApi {
   onDownloads(cb: (downloads: DownloadState[]) => void): void;
   onPanelState(cb: (panel: PanelMode) => void): void;
   onSettings(cb: (settings: Settings) => void): void;
+  onBookmarks(cb: (bookmarks: BookmarkEntry[]) => void): void;
   onFocusAddressBar(cb: () => void): void;
 }

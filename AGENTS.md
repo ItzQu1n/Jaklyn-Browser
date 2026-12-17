@@ -8,8 +8,9 @@ Jaklyn Browser: a minimal tabbed Electron browser in TypeScript.
 
 - Keep TypeScript strict; run `npm run build` after changes.
 - The browser chrome is a CSS grid in `src/renderer/style.css`; its sizes (`TAB_STRIP_HEIGHT`, `TOOLBAR_HEIGHT`, `TAB_STRIP_WIDTH`) live in `src/shared/types.ts`, and `chromeInsets()` there computes the page-area insets for the current toolbar/tab-strip placement. Renderer CSS variables and main-process bounds must stay in sync.
-- The downloads panel is a separate `WebContentsView` overlaid on the page (sizes in `src/shared/types.ts`), so it never pushes the page down. Tab views are added at index 0 to stay below overlays. The same view hosts the history and settings panels.
-- History is recorded by `src/main/history.ts` from tab navigations and persisted to `history.json` in the app's userData folder.
+- The downloads panel is a separate `WebContentsView` overlaid on the page (sizes in `src/shared/types.ts`), so it never pushes the page down. Tab views are added at index 0 to stay below overlays. The same view hosts the history, settings and bookmarks panels.
+- History is recorded by `src/main/history.ts` from tab navigations and persisted to `history.json` in the app's userData folder. Bookmarks live in `bookmarks.json` (`src/main/bookmarks.ts`).
+- The app supports multiple windows. Private windows share an in-memory session (`session.fromPartition('jaklyn-private')`, no `persist:` prefix), skip history recording and get their downloads routed to their own panel. Per-window state lives in `AppWindow` records in `src/main/main.ts`.
 - Appearance settings (top bar/accent colors, font, uploaded font file) and the search engine choice are persisted by `src/main/settings.ts` to `settings.json` + the `fonts/` folder in userData. Accent changes are broadcast to all renderers and the start page is reloaded with the new accent/search query.
 - Renderer scripts must stay plain scripts (no imports/exports), or they compile to CommonJS and crash in the browser context; shared types live in `src/renderer/env.d.ts`.
 - Preloads (`preload.ts` for the chrome/panels, `media-overlay.ts` for tab pages) run sandboxed: they may only `require('electron')` (and a few builtins). Never import project modules there at runtime (type-only imports are fine); expose data via IPC instead.

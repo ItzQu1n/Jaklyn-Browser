@@ -174,7 +174,8 @@ button {
   color: var(--text);
 }
 
-#new-tab {
+#new-tab,
+#private-btn {
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
@@ -184,9 +185,30 @@ button {
   color: var(--text-dim);
 }
 
-#new-tab:hover {
+#new-tab:hover,
+#private-btn:hover {
   background: var(--bg-raised);
   color: var(--text);
+}
+
+#private-badge {
+  display: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #3b2b52;
+  color: #d9c7f5;
+  font-size: 11px;
+}
+
+body.private-window #private-badge {
+  display: inline-flex;
+}
+
+body.private-window #tabstrip {
+  background: #171320;
 }
 
 /* ------- vertical tab strip ------- */
@@ -214,8 +236,14 @@ body.tabs-left .tab {
   border-radius: 8px;
 }
 
-body.tabs-left #new-tab {
+body.tabs-left #new-tab,
+body.tabs-left #private-btn {
   margin: 0;
+  align-self: flex-start;
+}
+
+body.tabs-left #private-badge {
+  margin: 8px 0 0;
   align-self: flex-start;
 }
 

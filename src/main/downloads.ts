@@ -1,4 +1,4 @@
-import { app, DownloadItem, session, shell } from 'electron';
+import { app, DownloadItem, Session, shell } from 'electron';
 import * as path from 'path';
 import { DownloadState } from '../shared/types';
 
@@ -9,8 +9,8 @@ export class DownloadManager {
 
   constructor(private readonly onUpdate: (downloads: DownloadState[]) => void) {}
 
-  init(): void {
-    session.defaultSession.on('will-download', (_event, item) => {
+  init(ses: Session): void {
+    ses.on('will-download', (_event, item) => {
       const id = String(this.nextId++);
       this.items.set(id, item);
 

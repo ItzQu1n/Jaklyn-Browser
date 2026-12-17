@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContents, WebContentsView } from 'electron';
+import { BrowserWindow, Session, WebContents, WebContentsView } from 'electron';
 import {
   chromeInsets,
   ChromeLayout,
@@ -26,6 +26,12 @@ export interface TabManagerOptions {
   tabPreload?: string;
   /** Current chrome layout (toolbar/tab strip placement). */
   getChromeLayout?: () => ChromeLayout;
+  /** Session for tab pages (defaults to the default session). */
+  session?: Session;
+  /** Called for Ctrl+Shift+N inside a page. */
+  onNewPrivateWindow?: () => void;
+  /** Called for Ctrl+D inside a page. */
+  onToggleBookmark?: () => void;
 }
 
 interface Tab {
@@ -68,6 +74,20 @@ export class TabManager {
     return this.activeId;
   }
 
+  /** Info about the active tab, for bookmark shortcuts. */
+  getActiveTabInfo(): { id: number; url: string; title: string } | null {
+    const tab = this.activeTab();
+    return tab ? { id: tab.id, url: tab.url, title: tab.title } : null;
+  }
+
+  /** Whether the given web contents belongs to one of this manager's tabs. */
+  owns(wc: WebContents): boolean {
+    for (const tab of this.tabs.values()) {
+      if (tab.view.webContents === wc) return true;
+    }
+    return false;
+  }
+
   getStates(): TabState[] {
     return this.order.map((id) => {
       const tab = this.tabs.get(id)!;
@@ -92,6 +112,7 @@ export class TabManager {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        session: this.opts.session,
       },
     });
 
@@ -298,6 +319,12 @@ export class TabManager {
       if (input.key === 'F11') {
         event.preventDefault();
         this.opts.onToggleFullscreen?.();
+      } else if (ctrl && input.shift && key === 'n') {
+        event.preventDefault();
+        this.opts.onNewPrivateWindow?.();
+      } else if (ctrl && key === 'd') {
+        event.preventDefault();
+        this.opts.onToggleBookmark?.();
       } else if (ctrl && key === 't') {
         event.preventDefault();
         this.newTab();

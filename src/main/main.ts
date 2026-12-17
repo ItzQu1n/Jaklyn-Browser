@@ -1,6 +1,17 @@
-import { app, BrowserWindow, ipcMain, Menu, WebContentsView } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  Session,
+  session,
+  WebContents,
+  WebContentsView,
+} from 'electron';
 import * as path from 'path';
 import {
+  BOOKMARKS_PANEL_HEIGHT,
+  BOOKMARKS_PANEL_WIDTH,
   chromeInsets,
   ChromeLayout,
   DOWNLOADS_PANEL_HEIGHT,
@@ -14,41 +25,56 @@ import {
   Settings,
   searchEngineById,
 } from '../shared/types';
+import { BookmarkStore } from './bookmarks';
 import { DownloadManager } from './downloads';
 import { HistoryStore } from './history';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
 
-let win: BrowserWindow | null = null;
-let tabs: TabManager | null = null;
-let downloads: DownloadManager | null = null;
-let history: HistoryStore | null = null;
+interface AppWindow {
+  win: BrowserWindow;
+  tabs: TabManager;
+  panelView: WebContentsView;
+  panelMode: PanelMode;
+  isPrivate: boolean;
+}
+
 let settings: SettingsStore | null = null;
-let panelView: WebContentsView | null = null;
-let panelMode: PanelMode = 'none';
-let lastDownloadCount = 0;
+let history: HistoryStore | null = null;
+let bookmarks: BookmarkStore | null = null;
+let normalDownloads: DownloadManager | null = null;
+let privateDownloads: DownloadManager | null = null;
+let privateSession: Session | null = null;
+let lastNormalDownloadCount = 0;
+let lastPrivateDownloadCount = 0;
+
+const windows = new Set<AppWindow>();
 
 const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   downloads: 'downloads.html',
   history: 'history.html',
   settings: 'settings.html',
+  bookmarks: 'bookmarks.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
   downloads: { width: DOWNLOADS_PANEL_WIDTH, height: DOWNLOADS_PANEL_HEIGHT },
   history: { width: HISTORY_PANEL_WIDTH, height: HISTORY_PANEL_HEIGHT },
   settings: { width: SETTINGS_PANEL_WIDTH, height: SETTINGS_PANEL_HEIGHT },
+  bookmarks: { width: BOOKMARKS_PANEL_WIDTH, height: BOOKMARKS_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
 
-function createWindow(): void {
-  win = new BrowserWindow({
+function createWindow(options: { private?: boolean } = {}): AppWindow {
+  const isPrivate = options.private === true;
+
+  const win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 640,
     minHeight: 480,
-    title: 'Jaklyn Browser',
+    title: isPrivate ? 'Jaklyn Browser (Private)' : 'Jaklyn Browser',
     backgroundColor: '#1e1f24',
     webPreferences: {
       preload: preloadPath(),
@@ -56,20 +82,33 @@ function createWindow(): void {
       nodeIntegration: false,
     },
   });
-  Menu.setApplicationMenu(null);
 
-  const window = win;
+  const state: AppWindow = {
+    win,
+    tabs: undefined as unknown as TabManager,
+    panelView: undefined as unknown as WebContentsView,
+    panelMode: 'none',
+    isPrivate,
+  };
+  windows.add(state);
 
-  tabs = new TabManager(window, {
+  state.tabs = new TabManager(win, {
     startPage: path.join(__dirname, '../renderer/start.html'),
-    onStateChanged: (state) => window.webContents.send('state:update', state),
+    session: isPrivate ? privateSession ?? undefined : undefined,
+    onStateChanged: (tabState) => win.webContents.send('state:update', tabState),
     onFocusAddressBar: () => {
-      window.webContents.focus();
-      window.webContents.send('shortcut:focus-address');
+      win.webContents.focus();
+      win.webContents.send('shortcut:focus-address');
     },
-    onVisit: (url, title) => history?.visit(url, title),
-    onTitleUpdated: (url, title) => history?.updateTitle(url, title),
-    onToggleFullscreen: () => toggleFullscreen(),
+    onVisit: (url, title) => {
+      if (!isPrivate) history?.visit(url, title);
+    },
+    onTitleUpdated: (url, title) => {
+      if (!isPrivate) history?.updateTitle(url, title);
+    },
+    onToggleFullscreen: () => toggleFullscreen(win),
+    onNewPrivateWindow: () => createWindow({ private: true }),
+    onToggleBookmark: () => toggleBookmarkForActiveTab(state),
     getSearchUrl: () => searchEngineById(currentSettings().searchEngine).searchUrl,
     getStartPageQuery: () => ({
       accent: currentSettings().accentColor,
@@ -79,46 +118,41 @@ function createWindow(): void {
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
   });
 
-  // The overlay panel (downloads/history) is its own view so it floats above the page.
-  panelView = new WebContentsView({
+  // The overlay panel (downloads/history/settings/bookmarks) floats above the page.
+  state.panelView = new WebContentsView({
     webPreferences: {
       preload: preloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
-  window.contentView.addChildView(panelView);
-  panelView.setBackgroundColor('#26282f');
-  panelView.setVisible(false);
-  void panelView.webContents.loadFile(path.join(__dirname, '../renderer/downloads.html'));
+  win.contentView.addChildView(state.panelView);
+  state.panelView.setBackgroundColor('#26282f');
+  state.panelView.setVisible(false);
+  void state.panelView.webContents.loadFile(path.join(__dirname, '../renderer/downloads.html'));
 
-  downloads = new DownloadManager((entries) => {
-    const grew = entries.length > lastDownloadCount;
-    lastDownloadCount = entries.length;
-    window.webContents.send('downloads:update', entries);
-    panelView?.webContents.send('downloads:update', entries);
-    if (grew && panelMode === 'none') setOpenPanel('downloads', false);
-  });
-  downloads.init();
+  const relayout = (): void => {
+    state.tabs.layout();
+    layoutPanel(state);
+  };
 
-  window.on('resize', () => relayout());
-  window.on('maximize', () => relayout());
-  window.on('unmaximize', () => relayout());
-  window.on('restore', () => relayout());
-  window.on('enter-full-screen', () => {
-    setOpenPanel('none');
+  win.on('resize', relayout);
+  win.on('maximize', relayout);
+  win.on('unmaximize', relayout);
+  win.on('restore', relayout);
+  win.on('enter-full-screen', () => {
+    setOpenPanel(state, 'none');
     relayout();
   });
-  window.on('leave-full-screen', () => relayout());
+  win.on('leave-full-screen', relayout);
 
   // Some window managers don't deliver resize/fullscreen events reliably, so
   // re-layout whenever the window geometry or fullscreen state actually changes.
-  // Runs often enough that a missed event is corrected almost instantly.
   let lastLayout = { width: 0, height: 0, fullscreen: false };
   const syncLayout = (): void => {
-    if (window.isDestroyed()) return;
-    const bounds = window.getContentBounds();
-    const fullscreen = window.isFullScreen();
+    if (win.isDestroyed()) return;
+    const bounds = win.getContentBounds();
+    const fullscreen = win.isFullScreen();
     if (
       bounds.width !== lastLayout.width ||
       bounds.height !== lastLayout.height ||
@@ -129,37 +163,31 @@ function createWindow(): void {
     }
   };
   const watchdog = setInterval(syncLayout, 100);
-  window.on('closed', () => clearInterval(watchdog));
-
-  window.on('closed', () => {
-    win = null;
-    tabs = null;
-    downloads = null;
-    panelView = null;
-    panelMode = 'none';
+  win.on('closed', () => {
+    clearInterval(watchdog);
+    windows.delete(state);
   });
 
-  void window.loadFile(path.join(__dirname, '../renderer/index.html'));
-  tabs.newTab();
+  void win.loadFile(
+    path.join(__dirname, '../renderer/index.html'),
+    isPrivate ? { query: { private: '1' } } : undefined,
+  );
+  state.tabs.newTab();
+  return state;
 }
 
-function relayout(): void {
-  tabs?.layout();
-  layoutPanel();
-}
-
-function toggleFullscreen(): void {
-  if (!win) return;
+function toggleFullscreen(win: BrowserWindow): void {
   win.setFullScreen(!win.isFullScreen());
 }
 
-function layoutPanel(): void {
-  if (!win || !panelView) return;
+function layoutPanel(state: AppWindow): void {
+  const { win, panelView } = state;
+  if (win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
   const insets = win.isFullScreen()
     ? { top: 0, bottom: 0, left: 0, right: 0 }
     : chromeInsets(chromeLayout());
-  const target = panelMode === 'none' ? PANEL_SIZES.downloads : PANEL_SIZES[panelMode];
+  const target = PANEL_SIZES[state.panelMode === 'none' ? 'downloads' : state.panelMode];
   const panelWidth = Math.min(target.width, Math.max(0, width - 20));
   const panelHeight = Math.min(
     target.height,
@@ -167,46 +195,38 @@ function layoutPanel(): void {
   );
   // Sit under the toolbar when it is on top, above it when it is docked at the bottom.
   const y =
-    insets.bottom > 0
-      ? Math.max(insets.top, height - insets.bottom - panelHeight)
-      : insets.top;
-  panelView.setBounds({
-    x: width - panelWidth - 10,
-    y,
-    width: panelWidth,
-    height: panelHeight,
-  });
+    insets.bottom > 0 ? Math.max(insets.top, height - insets.bottom - panelHeight) : insets.top;
+  panelView.setBounds({ x: width - panelWidth - 10, y, width: panelWidth, height: panelHeight });
 }
 
-function setOpenPanel(mode: PanelMode, focus = true): void {
-  const previous = panelMode;
-  panelMode = mode;
-  if (!panelView) return;
+function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
+  const previous = state.panelMode;
+  state.panelMode = mode;
+  if (state.win.isDestroyed()) return;
 
   if (mode !== 'none' && mode !== previous) {
-    void panelView.webContents.loadFile(
+    void state.panelView.webContents.loadFile(
       path.join(__dirname, '../renderer', PANEL_PAGES[mode]),
     );
   }
 
-  layoutPanel();
-  panelView.setVisible(mode !== 'none');
-  if (mode !== 'none' && focus) panelView.webContents.focus();
-  win?.webContents.send('panel:state', mode);
+  layoutPanel(state);
+  state.panelView.setVisible(mode !== 'none');
+  if (mode !== 'none' && focus) state.panelView.webContents.focus();
+  state.win.webContents.send('panel:state', mode);
 }
 
-function broadcastSettings(): void {
-  if (!settings) return;
-  const values = settings.get();
-  win?.webContents.send('settings:update', values);
-  panelView?.webContents.send('settings:update', values);
-  tabs?.reloadStartPages();
-  relayout();
+function windowFor(sender: WebContents): AppWindow | undefined {
+  for (const state of windows) {
+    if (state.win.webContents === sender || state.panelView.webContents === sender) return state;
+    if (state.tabs.owns(sender)) return state;
+  }
+  return undefined;
 }
 
-function chromeLayout(): ChromeLayout {
-  const values = currentSettings();
-  return { toolbarPosition: values.toolbarPosition, tabStripPosition: values.tabStripPosition };
+function downloadsFor(state: AppWindow | undefined): DownloadManager | null {
+  if (state?.isPrivate) return privateDownloads;
+  return normalDownloads;
 }
 
 function currentSettings(): Settings {
@@ -223,27 +243,109 @@ function currentSettings(): Settings {
   );
 }
 
+function chromeLayout(): ChromeLayout {
+  const values = currentSettings();
+  return { toolbarPosition: values.toolbarPosition, tabStripPosition: values.tabStripPosition };
+}
+
+function broadcastSettings(): void {
+  if (!settings) return;
+  const values = settings.get();
+  for (const state of windows) {
+    state.win.webContents.send('settings:update', values);
+    state.panelView.webContents.send('settings:update', values);
+    state.tabs.reloadStartPages();
+    state.tabs.layout();
+    layoutPanel(state);
+  }
+}
+
+function broadcastBookmarks(): void {
+  const entries = bookmarks?.list() ?? [];
+  for (const state of windows) {
+    state.win.webContents.send('bookmarks:update', entries);
+    state.panelView.webContents.send('bookmarks:update', entries);
+  }
+}
+
+function toggleBookmarkForActiveTab(state: AppWindow): void {
+  const info = state.tabs.getActiveTabInfo();
+  if (!info) return;
+  bookmarks?.toggle(info.url, info.title);
+  broadcastBookmarks();
+}
+
+function broadcastDownloads(entries: ReturnType<DownloadManager['getEntries']>, isPrivate: boolean): void {
+  const previousCount = isPrivate ? lastPrivateDownloadCount : lastNormalDownloadCount;
+  const grew = entries.length > previousCount;
+  if (isPrivate) lastPrivateDownloadCount = entries.length;
+  else lastNormalDownloadCount = entries.length;
+
+  const targets = [...windows].filter((state) => state.isPrivate === isPrivate);
+  for (const state of targets) {
+    state.win.webContents.send('downloads:update', entries);
+    state.panelView.webContents.send('downloads:update', entries);
+  }
+
+  if (!grew) return;
+  const target = targets.find((state) => state.win.isFocused()) ?? targets[0];
+  if (target && target.panelMode === 'none') setOpenPanel(target, 'downloads', false);
+}
+
 function registerIpc(): void {
-  ipcMain.handle('app:get-init', () => ({
-    tabs: tabs?.getStates() ?? [],
-    activeId: tabs?.getActiveId() ?? null,
-    downloads: downloads?.getEntries() ?? [],
-  }));
+  ipcMain.handle('app:get-init', (event) => {
+    const state = windowFor(event.sender);
+    return {
+      tabs: state?.tabs.getStates() ?? [],
+      activeId: state?.tabs.getActiveId() ?? null,
+      downloads: downloadsFor(state)?.getEntries() ?? [],
+      bookmarks: bookmarks?.list() ?? [],
+    };
+  });
 
-  ipcMain.handle('tab:new', (_event, url?: string) => tabs?.newTab(url));
-  ipcMain.handle('tab:close', (_event, id: number) => tabs?.closeTab(id));
-  ipcMain.handle('tab:activate', (_event, id: number) => tabs?.activateTab(id));
-  ipcMain.handle('nav:go', (_event, url: string) => tabs?.navigate(url));
-  ipcMain.handle('nav:back', () => tabs?.back());
-  ipcMain.handle('nav:forward', () => tabs?.forward());
-  ipcMain.handle('nav:reload', () => tabs?.reload());
-  ipcMain.handle('nav:stop', () => tabs?.stop());
-  ipcMain.handle('media:popout', () => tabs?.popOutMedia());
+  ipcMain.handle('tab:new', (event, url?: string) => windowFor(event.sender)?.tabs.newTab(url));
+  ipcMain.handle('tab:close', (event, id: number) => windowFor(event.sender)?.tabs.closeTab(id));
+  ipcMain.handle('tab:activate', (event, id: number) => windowFor(event.sender)?.tabs.activateTab(id));
+  ipcMain.handle('nav:go', (event, url: string) => windowFor(event.sender)?.tabs.navigate(url));
+  ipcMain.handle('nav:back', (event) => windowFor(event.sender)?.tabs.back());
+  ipcMain.handle('nav:forward', (event) => windowFor(event.sender)?.tabs.forward());
+  ipcMain.handle('nav:reload', (event) => windowFor(event.sender)?.tabs.reload());
+  ipcMain.handle('nav:stop', (event) => windowFor(event.sender)?.tabs.stop());
+  ipcMain.handle('media:popout', (event) => windowFor(event.sender)?.tabs.popOutMedia());
 
-  ipcMain.handle('downloads:open-folder', () => downloads?.openFolder());
-  ipcMain.handle('downloads:get', () => downloads?.getEntries() ?? []);
+  ipcMain.handle('downloads:open-folder', () => normalDownloads?.openFolder());
+  ipcMain.handle('downloads:get', (event) => downloadsFor(windowFor(event.sender))?.getEntries() ?? []);
+  ipcMain.handle('downloads:open-file', (event, savePath: string) =>
+    downloadsFor(windowFor(event.sender))?.openFile(savePath),
+  );
+  ipcMain.handle('downloads:show-file', (event, savePath: string) =>
+    downloadsFor(windowFor(event.sender))?.showFile(savePath),
+  );
+  ipcMain.handle('downloads:pause', (event, id: string) =>
+    downloadsFor(windowFor(event.sender))?.pause(id),
+  );
+  ipcMain.handle('downloads:resume', (event, id: string) =>
+    downloadsFor(windowFor(event.sender))?.resume(id),
+  );
+  ipcMain.handle('downloads:cancel', (event, id: string) =>
+    downloadsFor(windowFor(event.sender))?.cancel(id),
+  );
+
   ipcMain.handle('history:get', () => history?.list() ?? []);
   ipcMain.handle('history:clear', () => history?.clear());
+
+  ipcMain.handle('bookmarks:get', () => bookmarks?.list() ?? []);
+  ipcMain.handle('bookmarks:toggle', (_event, url: string, title: string) => {
+    const entries = bookmarks?.toggle(url, title);
+    broadcastBookmarks();
+    return entries;
+  });
+  ipcMain.handle('bookmarks:remove', (_event, url: string) => {
+    const entries = bookmarks?.remove(url);
+    broadcastBookmarks();
+    return entries;
+  });
+
   ipcMain.handle('settings:get', () => settings?.get());
   ipcMain.handle('search-engines:get', () => SEARCH_ENGINES);
   ipcMain.handle('settings:update', (_event, patch: Partial<Settings>) => {
@@ -262,24 +364,39 @@ function registerIpc(): void {
     broadcastSettings();
     return values;
   });
-  ipcMain.handle('window:toggle-fullscreen', () => toggleFullscreen());
-  ipcMain.handle('chrome:open-panel', (_event, mode: PanelMode) => setOpenPanel(mode));
+
+  ipcMain.handle('window:toggle-fullscreen', (event) => {
+    const state = windowFor(event.sender);
+    if (state) toggleFullscreen(state.win);
+  });
+  ipcMain.handle('window:new-private', () => createWindow({ private: true }));
+  ipcMain.handle('chrome:open-panel', (event, mode: PanelMode) => {
+    const state = windowFor(event.sender);
+    if (state) setOpenPanel(state, mode);
+  });
 
   // Sent by the tab preload on real clicks in page content. Focus changes are
   // unreliable here (native popups can hand focus back to the page).
-  ipcMain.on('tab-page-clicked', () => {
-    if (panelMode !== 'none') setOpenPanel('none');
+  ipcMain.on('tab-page-clicked', (event) => {
+    const state = windowFor(event.sender);
+    if (state && state.panelMode !== 'none') setOpenPanel(state, 'none');
   });
-  ipcMain.handle('downloads:open-file', (_event, savePath: string) => downloads?.openFile(savePath));
-  ipcMain.handle('downloads:show-file', (_event, savePath: string) => downloads?.showFile(savePath));
-  ipcMain.handle('downloads:pause', (_event, id: string) => downloads?.pause(id));
-  ipcMain.handle('downloads:resume', (_event, id: string) => downloads?.resume(id));
-  ipcMain.handle('downloads:cancel', (_event, id: string) => downloads?.cancel(id));
 }
 
 app.whenReady().then(() => {
-  history = new HistoryStore();
+  Menu.setApplicationMenu(null);
+
   settings = new SettingsStore();
+  history = new HistoryStore();
+  bookmarks = new BookmarkStore();
+
+  normalDownloads = new DownloadManager((entries) => broadcastDownloads(entries, false));
+  normalDownloads.init(session.defaultSession);
+
+  privateSession = session.fromPartition('jaklyn-private');
+  privateDownloads = new DownloadManager((entries) => broadcastDownloads(entries, true));
+  privateDownloads.init(privateSession);
+
   registerIpc();
   createWindow();
 

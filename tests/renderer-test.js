@@ -46,6 +46,7 @@ async function chromeTest() {
           tabs: [{ id: 1, title: 'T', url: 'https://example.com', favicon: null, loading: false, canGoBack: false, canGoForward: false }],
           activeId: 1,
           downloads: [progressing],
+          bookmarks: [],
         });
       }
       if (name === 'getSettings') {
@@ -66,6 +67,9 @@ async function chromeTest() {
   click('history-btn');
   click('settings-btn');
   click('media-btn');
+  click('bookmark-btn');
+  click('bookmarks-btn');
+  click('private-btn');
   const input = doc.getElementById('address');
   input.value = 'example.com';
   doc.getElementById('address-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -80,6 +84,9 @@ async function chromeTest() {
   check('chrome: history button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'history'));
   check('chrome: settings button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
   check('chrome: media button pops out media', called('popOutMedia'));
+  check('chrome: bookmark button toggles bookmark', calls.some((c) => c[0] === 'toggleBookmark' && c[1] === 'https://example.com'));
+  check('chrome: bookmarks button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'bookmarks'));
+  check('chrome: private button opens private window', called('newPrivateWindow'));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
   check('chrome: downloads badge for active download', doc.getElementById('downloads-btn').classList.contains('has-items'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
@@ -157,6 +164,45 @@ async function historyPanelTest() {
   doc.getElementById('clear').click();
   await tick();
   check('history: clear all', calls.some((c) => c[0] === 'clearHistory') && rows().length === 0);
+}
+
+async function bookmarksPanelTest() {
+  const entries = [
+    { url: 'https://example.com/', title: 'Example', addedAt: Date.now() - 5000 },
+    { url: 'https://jaklyn.dev/', title: 'Jaklyn', addedAt: Date.now() - 10000 },
+  ];
+  let updateCb = null;
+  const { window, doc, calls } = makeDom('bookmarks.html', (calls) => ({
+    getBookmarks: () => Promise.resolve(entries),
+    onBookmarks: (cb) => { updateCb = cb; },
+    getSettings: () => Promise.resolve(defaultSettings),
+    onSettings: () => {},
+    removeBookmark: (url) => { calls.push(['removeBookmark', url]); return Promise.resolve(entries.filter((e) => e.url !== url)); },
+    navigate: (url) => { calls.push(['navigate', url]); return Promise.resolve(); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+  }));
+
+  await tick();
+  const rows = () => [...doc.querySelectorAll('.entry')];
+  check('bookmarks: entries rendered', rows().length === 2);
+  check('bookmarks: title shown', rows()[0].querySelector('.title').textContent === 'Example');
+
+  const search = doc.getElementById('search');
+  search.value = 'jaklyn';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('bookmarks: search filters', rows().length === 1);
+
+  rows()[0].querySelector('.open').click();
+  check('bookmarks: entry click navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'https://jaklyn.dev/'));
+  check('bookmarks: entry click closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
+
+  search.value = '';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  rows()[0].querySelector('.remove').click();
+  check('bookmarks: remove calls main', calls.some((c) => c[0] === 'removeBookmark' && c[1] === 'https://example.com/'));
+
+  updateCb([entries[1]]);
+  check('bookmarks: updates re-render', rows().length === 1);
 }
 
 async function settingsPanelTest() {
@@ -268,6 +314,40 @@ function historyStoreTest() {
   fs.rmSync(userData, { recursive: true, force: true });
 }
 
+function bookmarksStoreTest() {
+  const userData = path.join(root, '.test-bookmarks');
+  fs.rmSync(userData, { recursive: true, force: true });
+
+  const Module = require('module');
+  const original = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => userData } };
+    return original.call(this, request, ...rest);
+  };
+  const { BookmarkStore } = require(path.join(root, 'dist/main/bookmarks.js'));
+  Module._load = original;
+
+  const store = new BookmarkStore();
+  check('bookmarks store: empty at first', store.list().length === 0);
+
+  store.toggle('https://example.com/', 'Example');
+  check('bookmarks store: add', store.list().length === 1 && store.has('https://example.com/'));
+
+  store.toggle('file:///x.html', 'Local');
+  check('bookmarks store: non-web urls ignored', store.list().length === 1);
+
+  store.toggle('https://example.com/', 'Example');
+  check('bookmarks store: toggle removes', store.list().length === 0);
+
+  store.toggle('https://jaklyn.dev/', 'Jaklyn');
+  const reloaded = new BookmarkStore();
+  check('bookmarks store: persisted', reloaded.list().length === 1 && reloaded.list()[0].title === 'Jaklyn');
+
+  reloaded.remove('https://jaklyn.dev/');
+  check('bookmarks store: removed and saved', new BookmarkStore().list().length === 0);
+  fs.rmSync(userData, { recursive: true, force: true });
+}
+
 function settingsStoreTest() {
   const userData = path.join(root, '.test-settings');
   fs.rmSync(userData, { recursive: true, force: true });
@@ -344,8 +424,10 @@ function preloadSafetyTest() {
   await chromeTest();
   await downloadsPanelTest();
   await historyPanelTest();
+  await bookmarksPanelTest();
   await settingsPanelTest();
   historyStoreTest();
+  bookmarksStoreTest();
   settingsStoreTest();
   urlsTest();
   layoutTest();

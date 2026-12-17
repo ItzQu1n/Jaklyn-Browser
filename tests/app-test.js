@@ -77,6 +77,13 @@ async function main() {
   const address = await chrome.executeJavaScript('document.getElementById("address").value');
   check('address bar navigates', address.startsWith('https://example.com'), address);
 
+  await chrome.executeJavaScript('document.getElementById("bookmark-btn").click()');
+  await sleep(600);
+  check(
+    'bookmark star filled',
+    (await chrome.executeJavaScript('document.getElementById("bookmark-btn").textContent')) === '★',
+  );
+
   await chrome.executeJavaScript('document.getElementById("settings-btn").click()');
   await sleep(1200);
   const views = win.contentView.children.filter((v) => typeof v.webContents !== 'undefined');
@@ -178,6 +185,42 @@ async function main() {
       '[...document.querySelectorAll(".entry .url")].map((e) => e.textContent).join(",")',
     );
     check('history contains visited page', entries.includes('example.com'), entries);
+  }
+
+  await chrome.executeJavaScript('document.getElementById("bookmarks-btn").click()');
+  await sleep(1000);
+  const bookmarksView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('bookmarks.html'),
+  );
+  check('bookmarks panel opened', !!bookmarksView);
+  if (bookmarksView) {
+    const urls = await bookmarksView.webContents.executeJavaScript(
+      '[...document.querySelectorAll(".entry .url")].map((e) => e.textContent).join(",")',
+    );
+    check('bookmarks panel lists bookmarked page', urls.includes('example.com'), urls);
+  }
+
+  // Private window: own in-memory session, and nothing lands in history.
+  await chrome.executeJavaScript('document.getElementById("private-btn").click()');
+  await sleep(1500);
+  check('private window created', createdWindows.length === 2);
+  if (createdWindows[1]) {
+    const privateChrome = createdWindows[1].webContents;
+    check(
+      'private window marks its UI',
+      await privateChrome.executeJavaScript('document.body.classList.contains("private-window")'),
+    );
+    const privateTab = createdWindows[1].contentView.children.find(
+      (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+    );
+    check('private tabs use an in-memory session', privateTab ? !privateTab.webContents.session.isPersistent() : false);
+    check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
+
+    const countBefore = await privateChrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
+    await privateTab.webContents.loadURL('https://example.com/?private-visit');
+    await sleep(3000);
+    const countAfter = await privateChrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
+    check('private browsing not added to history', countAfter === countBefore, `${countBefore} -> ${countAfter}`);
   }
 
   const failed = results.some(([, ok]) => !ok);

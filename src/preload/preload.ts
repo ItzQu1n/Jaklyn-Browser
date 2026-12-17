@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {
+  BookmarkEntry,
   CustomFont,
   DownloadState,
   HistoryEntry,
@@ -26,6 +27,12 @@ const api: JaklynApi = {
   getDownloads: () => ipcRenderer.invoke('downloads:get') as Promise<DownloadState[]>,
   getHistory: () => ipcRenderer.invoke('history:get') as Promise<HistoryEntry[]>,
   clearHistory: () => ipcRenderer.invoke('history:clear') as Promise<void>,
+  getBookmarks: () => ipcRenderer.invoke('bookmarks:get') as Promise<BookmarkEntry[]>,
+  toggleBookmark: (url: string, title: string) =>
+    ipcRenderer.invoke('bookmarks:toggle', url, title) as Promise<BookmarkEntry[]>,
+  removeBookmark: (url: string) =>
+    ipcRenderer.invoke('bookmarks:remove', url) as Promise<BookmarkEntry[]>,
+  newPrivateWindow: () => ipcRenderer.invoke('window:new-private') as Promise<void>,
   getSettings: () => ipcRenderer.invoke('settings:get') as Promise<Settings>,
   updateSettings: (patch: Partial<Settings>) =>
     ipcRenderer.invoke('settings:update', patch) as Promise<Settings>,
@@ -56,6 +63,9 @@ const api: JaklynApi = {
   },
   onSettings: (cb: (settings: Settings) => void) => {
     ipcRenderer.on('settings:update', (_event, settings: Settings) => cb(settings));
+  },
+  onBookmarks: (cb: (bookmarks: BookmarkEntry[]) => void) => {
+    ipcRenderer.on('bookmarks:update', (_event, bookmarks: BookmarkEntry[]) => cb(bookmarks));
   },
   onFocusAddressBar: (cb: () => void) => {
     ipcRenderer.on('shortcut:focus-address', () => cb());

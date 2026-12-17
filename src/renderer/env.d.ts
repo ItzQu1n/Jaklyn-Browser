@@ -4,6 +4,7 @@ type TabState = import('../shared/types').TabState;
 type TabListState = import('../shared/types').TabListState;
 type DownloadState = import('../shared/types').DownloadState;
 type HistoryEntry = import('../shared/types').HistoryEntry;
+type BookmarkEntry = import('../shared/types').BookmarkEntry;
 type PanelMode = import('../shared/types').PanelMode;
 type Settings = import('../shared/types').Settings;
 type CustomFont = import('../shared/types').CustomFont;
