@@ -114,6 +114,14 @@ button {
   color: var(--text);
 }
 
+.tab.pinned {
+  flex: 0 0 36px;
+  min-width: 36px;
+  max-width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
 .tab .favicon {
   width: 16px;
   height: 16px;

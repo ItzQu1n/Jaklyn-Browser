@@ -74,6 +74,10 @@ async function chromeTest() {
   input.value = 'example.com';
   doc.getElementById('address-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F11', bubbles: true }));
+  for (const key of ['f', 'p', '=', '-', '0']) {
+    doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }));
+  }
+  doc.querySelector('.tab').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
   const called = (name) => calls.some((c) => c[0] === name);
   check('chrome: new tab button', called('newTab'));
@@ -87,12 +91,67 @@ async function chromeTest() {
   check('chrome: bookmark button toggles bookmark', calls.some((c) => c[0] === 'toggleBookmark' && c[1] === 'https://example.com'));
   check('chrome: bookmarks button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'bookmarks'));
   check('chrome: private button opens private window', called('newPrivateWindow'));
+  check('chrome: Ctrl+F opens find', called('openFind'));
+  check('chrome: Ctrl+P prints page', called('printPage'));
+  check('chrome: Ctrl+= zooms in', called('zoomIn'));
+  check('chrome: Ctrl+- zooms out', called('zoomOut'));
+  check('chrome: Ctrl+0 resets zoom', called('zoomReset'));
+  check('chrome: right-click pins tab', calls.some((c) => c[0] === 'togglePin' && c[1] === 1));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
   check('chrome: downloads badge for active download', doc.getElementById('downloads-btn').classList.contains('has-items'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
   check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+}
+
+async function pinnedTabTest() {
+  const { doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [{ id: 7, title: 'Pinned', url: 'https://x/', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: true }],
+          activeId: 7,
+          downloads: [],
+          bookmarks: [],
+        });
+      }
+      if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  const tab = doc.querySelector('.tab');
+  check(
+    'chrome: pinned tab rendered compact',
+    tab.classList.contains('pinned') && !tab.querySelector('.title') && !tab.querySelector('.close'),
+  );
+}
+
+async function findPanelTest() {
+  const calls = [];
+  let resultCb = null;
+  const { window, doc } = makeDom('find.html', () => ({
+    findQuery: (text, forward, findNext) => { calls.push(['findQuery', text, forward, findNext]); return Promise.resolve(); },
+    findStop: () => { calls.push(['findStop']); return Promise.resolve(); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+    onFindResult: (cb) => { resultCb = cb; },
+    onFindFocus: () => {},
+  }));
+
+  const input = doc.getElementById('find');
+  input.value = 'hello';
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('find: typing queries page', calls.some((c) => c[0] === 'findQuery' && c[1] === 'hello' && c[2] === true && c[3] === true));
+
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  check('find: Enter finds next', calls.some((c) => c[0] === 'findQuery' && c[1] === 'hello' && c[3] === false));
+
+  resultCb({ matches: 3, activeMatchOrdinal: 2 });
+  check('find: match count shown', doc.getElementById('count').textContent === '2/3');
+
+  input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check('find: Escape closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
 }
 
 async function downloadsPanelTest() {
@@ -392,6 +451,30 @@ function settingsStoreTest() {
   fs.rmSync(userData, { recursive: true, force: true });
 }
 
+function zoomStoreTest() {
+  const userData = path.join(root, '.test-zoom');
+  fs.rmSync(userData, { recursive: true, force: true });
+
+  const Module = require('module');
+  const original = Module._load;
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => userData } };
+    return original.call(this, request, ...rest);
+  };
+  const { ZoomStore } = require(path.join(root, 'dist/main/zoom.js'));
+  Module._load = original;
+
+  const store = new ZoomStore();
+  check('zoom store: default level', store.get('https://example.com/page') === 0);
+  store.set('https://example.com/page', 2);
+  check('zoom store: level per origin', store.get('https://example.com/other') === 2 && store.get('https://other.dev/') === 0);
+  check('zoom store: clamped', store.set('https://example.com/', 99) === 5);
+  check('zoom store: persisted', new ZoomStore().get('https://example.com/') === 5);
+  new ZoomStore().set('https://example.com/', 0);
+  check('zoom store: reset removes entry', new ZoomStore().get('https://example.com/') === 0);
+  fs.rmSync(userData, { recursive: true, force: true });
+}
+
 function urlsTest() {
   const { toUrl } = require(path.join(root, 'dist/main/urls.js'));
   check('urls: domain gets https', toUrl('example.com', 'https://duckduckgo.com/?q=') === 'https://example.com');
@@ -422,6 +505,8 @@ function preloadSafetyTest() {
 
 (async () => {
   await chromeTest();
+  await pinnedTabTest();
+  await findPanelTest();
   await downloadsPanelTest();
   await historyPanelTest();
   await bookmarksPanelTest();
@@ -429,6 +514,7 @@ function preloadSafetyTest() {
   historyStoreTest();
   bookmarksStoreTest();
   settingsStoreTest();
+  zoomStoreTest();
   urlsTest();
   layoutTest();
   preloadSafetyTest();

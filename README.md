@@ -25,7 +25,10 @@ click **More info** → **Run anyway**.
 
 ## Features
 
-- **Tabs** - open, close, switch, middle-click to close, `Ctrl+T` / `Ctrl+W`
+- **Tabs** - open, close, switch, middle-click to close, right-click to pin; `Ctrl+T` / `Ctrl+W`
+- **Find in page** - `Ctrl+F` bar with match counter and next/previous
+- **Page zoom** - `Ctrl+=` / `Ctrl+-` / `Ctrl+0`, remembered per site
+- **Print to PDF** - `Ctrl+P` saves the current page as a PDF
 - **Address bar** - go to a URL or search the web with your chosen engine
 - **Downloads** - floating panel with progress, pause/resume/cancel, open file, show in folder
 - **Bookmarks** - star any page (toolbar or `Ctrl+D`), with a searchable bookmarks panel
@@ -44,6 +47,10 @@ click **More info** → **Run anyway**.
 | `Ctrl+W` | Close tab |
 | `Ctrl+L` | Focus address bar |
 | `Ctrl+R` | Reload |
+| `Ctrl+F` | Find in page |
+| `Ctrl+P` | Save page as PDF |
+| `Ctrl+=` / `Ctrl+-` | Zoom in / out |
+| `Ctrl+0` | Reset zoom |
 | `Ctrl+D` | Bookmark / unbookmark the page |
 | `Ctrl+Shift+N` | New private window |
 | `F11` | Toggle fullscreen |

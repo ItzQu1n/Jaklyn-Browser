@@ -3,6 +3,7 @@ import {
   BookmarkEntry,
   CustomFont,
   DownloadState,
+  FindResult,
   HistoryEntry,
   InitState,
   JaklynApi,
@@ -23,6 +24,15 @@ const api: JaklynApi = {
   reload: () => ipcRenderer.invoke('nav:reload') as Promise<void>,
   stop: () => ipcRenderer.invoke('nav:stop') as Promise<void>,
   popOutMedia: () => ipcRenderer.invoke('media:popout') as Promise<void>,
+  printPage: () => ipcRenderer.invoke('page:print') as Promise<void>,
+  zoomIn: () => ipcRenderer.invoke('zoom:in') as Promise<void>,
+  zoomOut: () => ipcRenderer.invoke('zoom:out') as Promise<void>,
+  zoomReset: () => ipcRenderer.invoke('zoom:reset') as Promise<void>,
+  togglePin: (id: number) => ipcRenderer.invoke('tab:pin', id) as Promise<void>,
+  openFind: () => ipcRenderer.invoke('find:open') as Promise<void>,
+  findQuery: (text: string, forward: boolean, findNext: boolean) =>
+    ipcRenderer.invoke('find:query', text, forward, findNext) as Promise<void>,
+  findStop: () => ipcRenderer.invoke('find:stop') as Promise<void>,
   openDownloadsFolder: () => ipcRenderer.invoke('downloads:open-folder') as Promise<void>,
   getDownloads: () => ipcRenderer.invoke('downloads:get') as Promise<DownloadState[]>,
   getHistory: () => ipcRenderer.invoke('history:get') as Promise<HistoryEntry[]>,
@@ -66,6 +76,12 @@ const api: JaklynApi = {
   },
   onBookmarks: (cb: (bookmarks: BookmarkEntry[]) => void) => {
     ipcRenderer.on('bookmarks:update', (_event, bookmarks: BookmarkEntry[]) => cb(bookmarks));
+  },
+  onFindResult: (cb: (result: FindResult) => void) => {
+    ipcRenderer.on('find:result', (_event, result: FindResult) => cb(result));
+  },
+  onFindFocus: (cb: () => void) => {
+    ipcRenderer.on('find:focus', () => cb());
   },
   onFocusAddressBar: (cb: () => void) => {
     ipcRenderer.on('shortcut:focus-address', () => cb());

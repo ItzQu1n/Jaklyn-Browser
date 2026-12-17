@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   Session,
@@ -8,6 +9,7 @@ import {
   WebContents,
   WebContentsView,
 } from 'electron';
+import * as fs from 'fs';
 import * as path from 'path';
 import {
   BOOKMARKS_PANEL_HEIGHT,
@@ -16,6 +18,8 @@ import {
   ChromeLayout,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
+  FIND_PANEL_HEIGHT,
+  FIND_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
   HISTORY_PANEL_WIDTH,
   PanelMode,
@@ -30,6 +34,7 @@ import { DownloadManager } from './downloads';
 import { HistoryStore } from './history';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
+import { ZoomStore } from './zoom';
 
 interface AppWindow {
   win: BrowserWindow;
@@ -45,6 +50,7 @@ let bookmarks: BookmarkStore | null = null;
 let normalDownloads: DownloadManager | null = null;
 let privateDownloads: DownloadManager | null = null;
 let privateSession: Session | null = null;
+let zoomStore: ZoomStore | null = null;
 let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
 
@@ -55,6 +61,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   history: 'history.html',
   settings: 'settings.html',
   bookmarks: 'bookmarks.html',
+  find: 'find.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -62,6 +69,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   history: { width: HISTORY_PANEL_WIDTH, height: HISTORY_PANEL_HEIGHT },
   settings: { width: SETTINGS_PANEL_WIDTH, height: SETTINGS_PANEL_HEIGHT },
   bookmarks: { width: BOOKMARKS_PANEL_WIDTH, height: BOOKMARKS_PANEL_HEIGHT },
+  find: { width: FIND_PANEL_WIDTH, height: FIND_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -116,6 +124,12 @@ function createWindow(options: { private?: boolean } = {}): AppWindow {
     }),
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
+    zoomStore: zoomStore ?? undefined,
+    onFind: () => openFind(state),
+    onPrint: () => void printActivePage(state),
+    onFoundInPage: (result) => {
+      if (state.panelMode === 'find') state.panelView.webContents.send('find:result', result);
+    },
   });
 
   // The overlay panel (downloads/history/settings/bookmarks) floats above the page.
@@ -204,6 +218,8 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
   state.panelMode = mode;
   if (state.win.isDestroyed()) return;
 
+  if (previous === 'find' && mode !== 'find') state.tabs.stopFind();
+
   if (mode !== 'none' && mode !== previous) {
     void state.panelView.webContents.loadFile(
       path.join(__dirname, '../renderer', PANEL_PAGES[mode]),
@@ -214,6 +230,30 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
   state.panelView.setVisible(mode !== 'none');
   if (mode !== 'none' && focus) state.panelView.webContents.focus();
   state.win.webContents.send('panel:state', mode);
+}
+
+function openFind(state: AppWindow): void {
+  if (state.panelMode === 'find') {
+    state.panelView.webContents.send('find:focus');
+    return;
+  }
+  setOpenPanel(state, 'find');
+}
+
+async function printActivePage(state: AppWindow): Promise<void> {
+  const tab = state.tabs.getActiveTabInfo();
+  const pdf = state.tabs.printActivePage();
+  if (!tab || !pdf) return;
+
+  const data = await pdf;
+  const safeTitle = tab.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'page';
+  const result = await dialog.showSaveDialog(state.win, {
+    title: 'Save page as PDF',
+    defaultPath: `${safeTitle}.pdf`,
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (result.canceled || !result.filePath) return;
+  await fs.promises.writeFile(result.filePath, data);
 }
 
 function windowFor(sender: WebContents): AppWindow | undefined {
@@ -312,6 +352,22 @@ function registerIpc(): void {
   ipcMain.handle('nav:reload', (event) => windowFor(event.sender)?.tabs.reload());
   ipcMain.handle('nav:stop', (event) => windowFor(event.sender)?.tabs.stop());
   ipcMain.handle('media:popout', (event) => windowFor(event.sender)?.tabs.popOutMedia());
+  ipcMain.handle('page:print', (event) => {
+    const state = windowFor(event.sender);
+    if (state) void printActivePage(state);
+  });
+  ipcMain.handle('zoom:in', (event) => windowFor(event.sender)?.tabs.zoom(1));
+  ipcMain.handle('zoom:out', (event) => windowFor(event.sender)?.tabs.zoom(-1));
+  ipcMain.handle('zoom:reset', (event) => windowFor(event.sender)?.tabs.zoom(0));
+  ipcMain.handle('tab:pin', (event, id: number) => windowFor(event.sender)?.tabs.togglePin(id));
+  ipcMain.handle('find:query', (event, text: string, forward: boolean, findNext: boolean) =>
+    windowFor(event.sender)?.tabs.findInPage(text, forward, findNext),
+  );
+  ipcMain.handle('find:stop', (event) => windowFor(event.sender)?.tabs.stopFind());
+  ipcMain.handle('find:open', (event) => {
+    const state = windowFor(event.sender);
+    if (state) openFind(state);
+  });
 
   ipcMain.handle('downloads:open-folder', () => normalDownloads?.openFolder());
   ipcMain.handle('downloads:get', (event) => downloadsFor(windowFor(event.sender))?.getEntries() ?? []);
@@ -389,6 +445,7 @@ app.whenReady().then(() => {
   settings = new SettingsStore();
   history = new HistoryStore();
   bookmarks = new BookmarkStore();
+  zoomStore = new ZoomStore();
 
   normalDownloads = new DownloadManager((entries) => broadcastDownloads(entries, false));
   normalDownloads.init(session.defaultSession);

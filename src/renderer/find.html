@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Find</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --accent: #7cc4ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        background: #26282f;
+        color: #e8e9ee;
+        font: 13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        height: 30px;
+        padding: 0 12px;
+        border: 1px solid #33363f;
+        border-radius: 999px;
+        background: #1e1f24;
+        color: inherit;
+        font: inherit;
+        outline: none;
+        user-select: text;
+      }
+      input:focus {
+        border-color: var(--accent);
+      }
+      #count {
+        min-width: 40px;
+        text-align: center;
+        color: #9aa0b0;
+        font-size: 12px;
+      }
+      button {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        border: none;
+        background: none;
+        color: #9aa0b0;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #31343d;
+        color: #e8e9ee;
+      }
+    </style>
+  </head>
+  <body>
+    <input id="find" type="text" placeholder="Find in page" spellcheck="false" autocomplete="off" />
+    <span id="count"></span>
+    <button id="prev" title="Previous match (Shift+Enter)">↑</button>
+    <button id="next" title="Next match (Enter)">↓</button>
+    <button id="close" title="Close (Esc)">×</button>
+    <script src="find.js"></script>
+  </body>
+</html>

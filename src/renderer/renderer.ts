@@ -106,7 +106,7 @@ function renderTabs(): void {
 
   for (const tab of tabs) {
     const el = document.createElement('div');
-    el.className = 'tab' + (tab.id === activeId ? ' active' : '');
+    el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.pinned ? ' pinned' : '');
 
     if (tab.loading) {
       const spinner = document.createElement('span');
@@ -123,22 +123,28 @@ function renderTabs(): void {
       el.append(fallbackIcon());
     }
 
-    const title = document.createElement('span');
-    title.className = 'title';
-    title.textContent = isStartPage(tab.url) ? 'New Tab' : tab.title || displayUrl(tab.url) || 'New Tab';
-    el.append(title);
+    if (!tab.pinned) {
+      const title = document.createElement('span');
+      title.className = 'title';
+      title.textContent = isStartPage(tab.url) ? 'New Tab' : tab.title || displayUrl(tab.url) || 'New Tab';
+      el.append(title);
 
-    const close = document.createElement('button');
-    close.className = 'close';
-    close.title = 'Close tab (Ctrl+W)';
-    close.textContent = '×';
-    close.addEventListener('click', (event) => {
-      event.stopPropagation();
-      void api.closeTab(tab.id);
-    });
-    el.append(close);
+      const close = document.createElement('button');
+      close.className = 'close';
+      close.title = 'Close tab (Ctrl+W)';
+      close.textContent = '×';
+      close.addEventListener('click', (event) => {
+        event.stopPropagation();
+        void api.closeTab(tab.id);
+      });
+      el.append(close);
+    }
 
     el.addEventListener('click', () => void api.activateTab(tab.id));
+    el.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      void api.togglePin(tab.id);
+    });
     el.addEventListener('auxclick', (event) => {
       if (event.button === 1) {
         event.preventDefault();
@@ -253,6 +259,21 @@ document.addEventListener('keydown', (event) => {
   } else if (ctrl && key === 'd') {
     event.preventDefault();
     toggleActiveBookmark();
+  } else if (ctrl && key === 'f') {
+    event.preventDefault();
+    void api.openFind();
+  } else if (ctrl && key === 'p') {
+    event.preventDefault();
+    void api.printPage();
+  } else if (ctrl && (key === '=' || key === '+')) {
+    event.preventDefault();
+    void api.zoomIn();
+  } else if (ctrl && key === '-') {
+    event.preventDefault();
+    void api.zoomOut();
+  } else if (ctrl && key === '0') {
+    event.preventDefault();
+    void api.zoomReset();
   } else if (ctrl && key === 't') {
     event.preventDefault();
     void api.newTab();

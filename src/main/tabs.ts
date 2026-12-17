@@ -32,6 +32,14 @@ export interface TabManagerOptions {
   onNewPrivateWindow?: () => void;
   /** Called for Ctrl+D inside a page. */
   onToggleBookmark?: () => void;
+  /** Called for Ctrl+F inside a page. */
+  onFind?: () => void;
+  /** Called for Ctrl+P inside a page. */
+  onPrint?: () => void;
+  /** Receives find-in-page match counts. */
+  onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
+  /** Per-site zoom persistence. */
+  zoomStore?: { get(url: string): number; set(url: string, level: number): number };
 }
 
 interface Tab {
@@ -41,6 +49,7 @@ interface Tab {
   url: string;
   favicon: string | null;
   loading: boolean;
+  pinned: boolean;
 }
 
 interface HistoryApi {
@@ -100,6 +109,7 @@ export class TabManager {
         loading: tab.loading,
         canGoBack: history.canGoBack(),
         canGoForward: history.canGoForward(),
+        pinned: tab.pinned,
       };
     });
   }
@@ -116,7 +126,7 @@ export class TabManager {
       },
     });
 
-    const tab: Tab = { id, view, title: 'New Tab', url: '', favicon: null, loading: false };
+    const tab: Tab = { id, view, title: 'New Tab', url: '', favicon: null, loading: false, pinned: false };
     this.tabs.set(id, tab);
     this.order.push(id);
     // Index 0 keeps tab views below chrome overlays (e.g. the downloads panel).
@@ -229,6 +239,48 @@ export class TabManager {
     }
   }
 
+  /** Pin/unpin a tab; pinned tabs move to the front of the strip. */
+  togglePin(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    tab.pinned = !tab.pinned;
+    if (tab.pinned) {
+      const pinnedCount = this.order.filter((other) => other !== id && this.tabs.get(other)?.pinned).length;
+      this.order = this.order.filter((other) => other !== id);
+      this.order.splice(pinnedCount, 0, id);
+    }
+    this.emit();
+  }
+
+  /** Adjust the active tab's zoom: +1 in, -1 out, 0 reset. */
+  zoom(delta: number): void {
+    const tab = this.activeTab();
+    if (!tab || !this.opts.zoomStore) return;
+    const level = delta === 0 ? 0 : this.opts.zoomStore.get(tab.url) + delta;
+    const applied = this.opts.zoomStore.set(tab.url, level);
+    tab.view.webContents.setZoomLevel(applied);
+  }
+
+  findInPage(text: string, forward: boolean, findNext: boolean): void {
+    const wc = this.activeTab()?.view.webContents;
+    if (!wc) return;
+    if (!text) {
+      wc.stopFindInPage('clearSelection');
+      return;
+    }
+    wc.findInPage(text, { forward, findNext });
+  }
+
+  stopFind(): void {
+    this.activeTab()?.view.webContents.stopFindInPage('clearSelection');
+  }
+
+  printActivePage(): Promise<Buffer> | null {
+    const wc = this.activeTab()?.view.webContents;
+    if (!wc) return null;
+    return wc.printToPDF({ printBackground: true });
+  }
+
   /** Reload open start pages so they pick up new accent/search settings. */
   reloadStartPages(): void {
     for (const tab of this.tabs.values()) {
@@ -293,8 +345,16 @@ export class TabManager {
     wc.on('did-navigate', (_event, url) => {
       tab.url = url;
       tab.favicon = null;
+      wc.setZoomLevel(this.opts.zoomStore?.get(url) ?? 0);
       this.opts.onVisit?.(url, '');
       this.emit();
+    });
+
+    wc.on('found-in-page', (_event, result) => {
+      this.opts.onFoundInPage?.({
+        matches: result.matches,
+        activeMatchOrdinal: result.activeMatchOrdinal,
+      });
     });
 
     wc.on('did-navigate-in-page', (_event, url) => {
@@ -325,6 +385,21 @@ export class TabManager {
       } else if (ctrl && key === 'd') {
         event.preventDefault();
         this.opts.onToggleBookmark?.();
+      } else if (ctrl && key === 'f') {
+        event.preventDefault();
+        this.opts.onFind?.();
+      } else if (ctrl && key === 'p') {
+        event.preventDefault();
+        this.opts.onPrint?.();
+      } else if (ctrl && (key === '=' || key === '+')) {
+        event.preventDefault();
+        this.zoom(1);
+      } else if (ctrl && key === '-') {
+        event.preventDefault();
+        this.zoom(-1);
+      } else if (ctrl && key === '0') {
+        event.preventDefault();
+        this.zoom(0);
       } else if (ctrl && key === 't') {
         event.preventDefault();
         this.newTab();

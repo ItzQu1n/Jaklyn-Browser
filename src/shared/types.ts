@@ -42,12 +42,28 @@ export const HISTORY_PANEL_WIDTH = 420;
 export const BOOKMARKS_PANEL_HEIGHT = 420;
 export const BOOKMARKS_PANEL_WIDTH = 420;
 
+/** Size of the find-in-page bar overlaid under the toolbar. */
+export const FIND_PANEL_HEIGHT = 52;
+export const FIND_PANEL_WIDTH = 360;
+
 /** Size of the settings panel overlaid under the toolbar. */
 export const SETTINGS_PANEL_HEIGHT = 400;
 export const SETTINGS_PANEL_WIDTH = 420;
 
 /** Which overlay panel is open under the toolbar. */
-export type PanelMode = 'none' | 'downloads' | 'history' | 'settings' | 'bookmarks';
+export type PanelMode =
+  | 'none'
+  | 'downloads'
+  | 'history'
+  | 'settings'
+  | 'bookmarks'
+  | 'find';
+
+/** Result of a find-in-page request. */
+export interface FindResult {
+  matches: number;
+  activeMatchOrdinal: number;
+}
 
 /** A selectable search engine. */
 export interface SearchEngine {
@@ -103,6 +119,7 @@ export interface TabState {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  pinned: boolean;
 }
 
 export type DownloadStatus = 'progressing' | 'completed' | 'cancelled' | 'interrupted';
@@ -153,6 +170,14 @@ export interface JaklynApi {
   reload(): Promise<void>;
   stop(): Promise<void>;
   popOutMedia(): Promise<void>;
+  printPage(): Promise<void>;
+  zoomIn(): Promise<void>;
+  zoomOut(): Promise<void>;
+  zoomReset(): Promise<void>;
+  togglePin(id: number): Promise<void>;
+  openFind(): Promise<void>;
+  findQuery(text: string, forward: boolean, findNext: boolean): Promise<void>;
+  findStop(): Promise<void>;
   openDownloadsFolder(): Promise<void>;
   getDownloads(): Promise<DownloadState[]>;
   getHistory(): Promise<HistoryEntry[]>;
@@ -179,5 +204,7 @@ export interface JaklynApi {
   onPanelState(cb: (panel: PanelMode) => void): void;
   onSettings(cb: (settings: Settings) => void): void;
   onBookmarks(cb: (bookmarks: BookmarkEntry[]) => void): void;
+  onFindResult(cb: (result: FindResult) => void): void;
+  onFindFocus(cb: () => void): void;
   onFocusAddressBar(cb: () => void): void;
 }

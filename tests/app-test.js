@@ -29,6 +29,9 @@ Module._load = function (request, ...rest) {
       get(target, prop) {
         if (prop === 'BrowserWindow') return HeadlessWindow;
         if (prop === 'WebContentsView') return HeadlessView;
+        if (prop === 'dialog') {
+          return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
+        }
         return target[prop];
       },
     });
@@ -55,6 +58,14 @@ async function main() {
     console.log('CHECK', name, ok ? 'ok' : 'FAILED', extra);
     results.push([name, ok, extra]);
   };
+  const waitFor = async (fn, timeout = 8000) => {
+    const started = Date.now();
+    while (Date.now() - started < timeout) {
+      if (await fn()) return true;
+      await sleep(150);
+    }
+    return false;
+  };
 
   check('chrome UI loaded', (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === 1);
   check(
@@ -77,12 +88,72 @@ async function main() {
   const address = await chrome.executeJavaScript('document.getElementById("address").value');
   check('address bar navigates', address.startsWith('https://example.com'), address);
 
+  await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
+  await sleep(300);
   await chrome.executeJavaScript('document.getElementById("bookmark-btn").click()');
-  await sleep(600);
   check(
     'bookmark star filled',
-    (await chrome.executeJavaScript('document.getElementById("bookmark-btn").textContent')) === '★',
+    await waitFor(
+      async () =>
+        (await chrome.executeJavaScript('document.getElementById("bookmark-btn").textContent')) === '★',
+    ),
   );
+
+  const activeTabView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
+  );
+
+  // Pin a tab with a right click.
+  await chrome.executeJavaScript(
+    'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))',
+  );
+  await sleep(400);
+  check('right-click pins tab', await chrome.executeJavaScript('!!document.querySelector(".tab.pinned")'));
+
+  // Zoom in and reset.
+  await chrome.executeJavaScript(
+    'document.dispatchEvent(new KeyboardEvent("keydown", { key: "=", ctrlKey: true, bubbles: true }))',
+  );
+  await sleep(500);
+  check('zoom in applies to page', activeTabView.webContents.getZoomLevel() === 1, String(activeTabView.webContents.getZoomLevel()));
+  await chrome.executeJavaScript(
+    'document.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true, bubbles: true }))',
+  );
+  await sleep(500);
+  check('zoom reset applies to page', activeTabView.webContents.getZoomLevel() === 0);
+
+  // Find in page.
+  await chrome.executeJavaScript(
+    'document.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true }))',
+  );
+  await sleep(1000);
+  const findView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('find.html'),
+  );
+  check('find panel opened', !!findView);
+  if (findView) {
+    await findView.webContents.executeJavaScript(
+      `(() => { const i = document.getElementById('find'); i.value = 'Example'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+    );
+    await sleep(1000);
+    const count = await findView.webContents.executeJavaScript('document.getElementById("count").textContent');
+    check('find in page finds matches', /^\d+\/\d+$/.test(count) && !count.startsWith('0/'), count);
+    await findView.webContents.executeJavaScript(
+      'document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))',
+    );
+    await sleep(400);
+  }
+
+  // Print to PDF (save dialog stubbed above).
+  require('fs').rmSync('/tmp/opencode/print-test.pdf', { force: true });
+  await chrome.executeJavaScript(
+    'document.dispatchEvent(new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true }))',
+  );
+  await sleep(2500);
+  const pdf = require('fs').existsSync('/tmp/opencode/print-test.pdf')
+    ? require('fs').readFileSync('/tmp/opencode/print-test.pdf')
+    : null;
+  check('print to PDF writes file', !!pdf && pdf.slice(0, 4).toString() === '%PDF', pdf ? pdf.length + ' bytes' : 'missing');
 
   await chrome.executeJavaScript('document.getElementById("settings-btn").click()');
   await sleep(1200);
@@ -194,11 +265,16 @@ async function main() {
   );
   check('bookmarks panel opened', !!bookmarksView);
   if (bookmarksView) {
+    await waitFor(
+      async () =>
+        (await bookmarksView.webContents.executeJavaScript('document.querySelectorAll(".entry .url").length')) > 0,
+    );
     const urls = await bookmarksView.webContents.executeJavaScript(
       '[...document.querySelectorAll(".entry .url")].map((e) => e.textContent).join(",")',
     );
     check('bookmarks panel lists bookmarked page', urls.includes('example.com'), urls);
   }
+  await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
 
   // Private window: own in-memory session, and nothing lands in history.
   await chrome.executeJavaScript('document.getElementById("private-btn").click()');
