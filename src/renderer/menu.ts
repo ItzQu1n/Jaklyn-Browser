@@ -4,7 +4,7 @@
 
   const actions: Record<string, () => void> = {
     'new-tab': () => void api.newTab(),
-    'private-window': () => void api.newPrivateWindow(),
+    'toggle-private': () => void api.togglePrivateMode(),
     bookmarks: () => void api.setOpenPanel('bookmarks'),
     history: () => void api.setOpenPanel('history'),
     downloads: () => void api.setOpenPanel('downloads'),

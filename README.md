@@ -25,14 +25,15 @@ click **More info** → **Run anyway**.
 
 ## Features
 
-- **Tabs** - open, close, switch, middle-click to close, right-click to pin; `Ctrl+T` / `Ctrl+W`
+- **Tabs** - open, close, switch, middle-click to close; `Ctrl+T` / `Ctrl+W`
+- **Tab groups** - right-click a tab to pin it or put it in a colored group; click the group pill to collapse, double-click to rename
 - **Find in page** - `Ctrl+F` bar with match counter and next/previous
 - **Page zoom** - `Ctrl+=` / `Ctrl+-` / `Ctrl+0`, remembered per site
 - **Print to PDF** - `Ctrl+P` saves the current page as a PDF
 - **Address bar** - go to a URL or search the web with your chosen engine
 - **Downloads** - floating panel with progress, pause/resume/cancel, open file, show in folder
 - **Bookmarks** - star any page (toolbar or `Ctrl+D`), with a searchable bookmarks panel
-- **Private windows** - `Ctrl+Shift+N` or the toolbar button opens an incognito-style window with its own in-memory session; nothing it does is written to history
+- **Private mode** - `Ctrl+Shift+N` (or the menu) switches the current window into an incognito-style session; nothing it does is written to history and the session is wiped when you switch back
 - **History** - every visit recorded and persisted, with search and clear-all
 - **Media pop-out** - hover a video for a pop-out button (or use the toolbar button) to send it to Picture-in-Picture
 - **Fullscreen** - `F11`, including HTML5 fullscreen from pages
@@ -52,7 +53,7 @@ click **More info** → **Run anyway**.
 | `Ctrl+=` / `Ctrl+-` | Zoom in / out |
 | `Ctrl+0` | Reset zoom |
 | `Ctrl+D` | Bookmark / unbookmark the page |
-| `Ctrl+Shift+N` | New private window |
+| `Ctrl+Shift+N` | Toggle private mode |
 | `F11` | Toggle fullscreen |
 | `Alt+Left/Right` | Back / forward |
 

@@ -125,6 +125,15 @@ export interface TabState {
   canGoBack: boolean;
   canGoForward: boolean;
   pinned: boolean;
+  groupId: string | null;
+}
+
+/** A tab group shown as a colored pill in the tab strip. */
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: string;
+  collapsed: boolean;
 }
 
 export type DownloadStatus = 'progressing' | 'completed' | 'cancelled' | 'interrupted';
@@ -142,6 +151,7 @@ export interface DownloadState {
 
 export interface TabListState {
   tabs: TabState[];
+  groups: TabGroup[];
   activeId: number | null;
 }
 
@@ -190,7 +200,11 @@ export interface JaklynApi {
   getBookmarks(): Promise<BookmarkEntry[]>;
   toggleBookmark(url: string, title: string): Promise<BookmarkEntry[]>;
   removeBookmark(url: string): Promise<BookmarkEntry[]>;
-  newPrivateWindow(): Promise<void>;
+  togglePrivateMode(): Promise<void>;
+  isPrivateMode(): Promise<boolean>;
+  showTabMenu(tabId: number, x: number, y: number): Promise<void>;
+  toggleGroup(groupId: string): Promise<void>;
+  renameGroup(groupId: string, name: string): Promise<void>;
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   getSearchEngines(): Promise<SearchEngine[]>;
@@ -209,6 +223,7 @@ export interface JaklynApi {
   onPanelState(cb: (panel: PanelMode) => void): void;
   onSettings(cb: (settings: Settings) => void): void;
   onBookmarks(cb: (bookmarks: BookmarkEntry[]) => void): void;
+  onPrivateMode(cb: (isPrivate: boolean) => void): void;
   onFindResult(cb: (result: FindResult) => void): void;
   onFindFocus(cb: () => void): void;
   onFocusAddressBar(cb: () => void): void;

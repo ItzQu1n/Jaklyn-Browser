@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  MenuItemConstructorOptions,
   Session,
   session,
   WebContents,
@@ -78,15 +79,13 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
 
-function createWindow(options: { private?: boolean } = {}): AppWindow {
-  const isPrivate = options.private === true;
-
+function createWindow(): AppWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 640,
     minHeight: 480,
-    title: isPrivate ? 'Jaklyn Browser (Private)' : 'Jaklyn Browser',
+    title: 'Jaklyn Browser',
     backgroundColor: '#1e1f24',
     webPreferences: {
       preload: preloadPath(),
@@ -100,26 +99,25 @@ function createWindow(options: { private?: boolean } = {}): AppWindow {
     tabs: undefined as unknown as TabManager,
     panelView: undefined as unknown as WebContentsView,
     panelMode: 'none',
-    isPrivate,
+    isPrivate: false,
   };
   windows.add(state);
 
   state.tabs = new TabManager(win, {
     startPage: path.join(__dirname, '../renderer/start.html'),
-    session: isPrivate ? privateSession ?? undefined : undefined,
     onStateChanged: (tabState) => win.webContents.send('state:update', tabState),
     onFocusAddressBar: () => {
       win.webContents.focus();
       win.webContents.send('shortcut:focus-address');
     },
     onVisit: (url, title) => {
-      if (!isPrivate) history?.visit(url, title);
+      if (!state.isPrivate) history?.visit(url, title);
     },
     onTitleUpdated: (url, title) => {
-      if (!isPrivate) history?.updateTitle(url, title);
+      if (!state.isPrivate) history?.updateTitle(url, title);
     },
     onToggleFullscreen: () => toggleFullscreen(win),
-    onNewPrivateWindow: () => createWindow({ private: true }),
+    onTogglePrivateMode: () => togglePrivateMode(state),
     onToggleBookmark: () => toggleBookmarkForActiveTab(state),
     getSearchUrl: () => searchEngineById(currentSettings().searchEngine).searchUrl,
     getStartPageQuery: () => ({
@@ -187,16 +185,56 @@ function createWindow(options: { private?: boolean } = {}): AppWindow {
     windows.delete(state);
   });
 
-  void win.loadFile(
-    path.join(__dirname, '../renderer/index.html'),
-    isPrivate ? { query: { private: '1' } } : undefined,
-  );
+  void win.loadFile(path.join(__dirname, '../renderer/index.html'));
   state.tabs.newTab();
   return state;
 }
 
 function toggleFullscreen(win: BrowserWindow): void {
   win.setFullScreen(!win.isFullScreen());
+}
+
+/** Switch the window between normal and private browsing. */
+function togglePrivateMode(state: AppWindow): void {
+  const isPrivate = !state.isPrivate;
+  state.isPrivate = isPrivate;
+  state.tabs.setSession(isPrivate ? privateSession ?? undefined : undefined);
+
+  // Leaving private mode wipes everything the private session kept in memory.
+  if (!isPrivate && privateSession) {
+    void privateSession.clearStorageData();
+    void privateSession.clearCache();
+  }
+
+  state.win.webContents.send('window:private', isPrivate);
+}
+
+function showTabMenu(state: AppWindow, tabId: number, x: number, y: number): void {
+  const tab = state.tabs.getTabInfo(tabId);
+  if (!tab) return;
+
+  const template: MenuItemConstructorOptions[] = [
+    { label: tab.pinned ? 'Unpin tab' : 'Pin tab', click: () => state.tabs.togglePin(tabId) },
+    { label: 'New group', click: () => state.tabs.createGroup(tabId) },
+    ...state.tabs
+      .getGroups()
+      .filter((group) => group.id !== tab.groupId)
+      .map((group) => ({
+        label: `Add to "${group.name}"`,
+        click: () => state.tabs.addToGroup(tabId, group.id),
+      })),
+    ...(tab.groupId
+      ? [{ label: 'Remove from group', click: () => state.tabs.removeFromGroup(tabId) }]
+      : []),
+    { type: 'separator' as const },
+    { label: 'Close tab', click: () => state.tabs.closeTab(tabId) },
+  ];
+
+  Menu.buildFromTemplate(template).popup({
+    window: state.win,
+    x: Math.round(x),
+    y: Math.round(y),
+  });
 }
 
 function layoutPanel(state: AppWindow): void {
@@ -430,9 +468,21 @@ function registerIpc(): void {
     const state = windowFor(event.sender);
     if (state) toggleFullscreen(state.win);
   });
-  ipcMain.handle('window:new-private', () => {
-    createWindow({ private: true });
+  ipcMain.handle('window:toggle-private', (event) => {
+    const state = windowFor(event.sender);
+    if (state) togglePrivateMode(state);
   });
+  ipcMain.handle('window:is-private', (event) => windowFor(event.sender)?.isPrivate ?? false);
+  ipcMain.handle('tab:menu', (event, tabId: number, x: number, y: number) => {
+    const state = windowFor(event.sender);
+    if (state) showTabMenu(state, tabId, x, y);
+  });
+  ipcMain.handle('group:toggle', (event, groupId: string) =>
+    windowFor(event.sender)?.tabs.toggleGroup(groupId),
+  );
+  ipcMain.handle('group:rename', (event, groupId: string, name: string) =>
+    windowFor(event.sender)?.tabs.renameGroup(groupId, name),
+  );
   ipcMain.handle('chrome:open-panel', (event, mode: PanelMode) => {
     const state = windowFor(event.sender);
     if (state) setOpenPanel(state, mode);

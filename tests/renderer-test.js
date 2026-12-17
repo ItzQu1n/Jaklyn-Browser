@@ -72,6 +72,7 @@ async function chromeTest() {
   for (const key of ['f', 'p', '=', '-', '0']) {
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }));
   }
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, shiftKey: true, bubbles: true }));
   doc.querySelector('.tab').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
   const called = (name) => calls.some((c) => c[0] === name);
@@ -86,7 +87,8 @@ async function chromeTest() {
   check('chrome: Ctrl+= zooms in', called('zoomIn'));
   check('chrome: Ctrl+- zooms out', called('zoomOut'));
   check('chrome: Ctrl+0 resets zoom', called('zoomReset'));
-  check('chrome: right-click pins tab', calls.some((c) => c[0] === 'togglePin' && c[1] === 1));
+  check('chrome: Ctrl+Shift+N toggles private mode', called('togglePrivateMode'));
+  check('chrome: right-click opens tab menu', calls.some((c) => c[0] === 'showTabMenu' && c[1] === 1));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
   check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
@@ -143,6 +145,49 @@ async function findPanelTest() {
   check('find: Escape closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
 }
 
+async function tabGroupsTest() {
+  let stateCb = null;
+  const calls = [];
+  const baseTabs = [
+    { id: 1, title: 'One', url: 'https://a/', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: false, groupId: 'group-1' },
+    { id: 2, title: 'Two', url: 'https://b/', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: false, groupId: 'group-1' },
+    { id: 3, title: 'Three', url: 'https://c/', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: false, groupId: null },
+  ];
+  const { window, doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: baseTabs,
+          groups: [{ id: 'group-1', name: 'Work', color: '#ff8a80', collapsed: false }],
+          activeId: 1,
+          downloads: [],
+          bookmarks: [],
+        });
+      }
+      if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      if (name === 'isPrivateMode') return Promise.resolve(false);
+      if (name === 'onState') { stateCb = args[0]; return undefined; }
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  check('groups: pill rendered once', doc.querySelectorAll('.group-pill').length === 1);
+  check('groups: pill name', doc.querySelector('.group-pill span').textContent === 'Work');
+  check('groups: member tabs marked', doc.querySelectorAll('.tab.grouped').length === 2);
+
+  doc.querySelector('.group-pill').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check('groups: pill click toggles group', calls.some((c) => c[0] === 'toggleGroup' && c[1] === 'group-1'));
+
+  stateCb({
+    tabs: baseTabs,
+    groups: [{ id: 'group-1', name: 'Work', color: '#ff8a80', collapsed: true }],
+    activeId: 1,
+  });
+  check('groups: collapsed hides member tabs', doc.querySelectorAll('.tab').length === 1);
+}
+
 async function menuPanelTest() {
   const calls = [];
   const { doc } = makeDom('menu.html', () => new Proxy({}, {
@@ -171,6 +216,10 @@ async function menuPanelTest() {
   calls.length = 0;
   clickAction('find');
   check('menu: find opens find bar', calls.some((c) => c[0] === 'openFind'));
+
+  calls.length = 0;
+  clickAction('toggle-private');
+  check('menu: private mode toggle', calls.some((c) => c[0] === 'togglePrivateMode'));
 
   calls.length = 0;
   clickAction('zoom-in');
@@ -534,6 +583,7 @@ function preloadSafetyTest() {
   await chromeTest();
   await pinnedTabTest();
   await findPanelTest();
+  await tabGroupsTest();
   await menuPanelTest();
   await downloadsPanelTest();
   await historyPanelTest();

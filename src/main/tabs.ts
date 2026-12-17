@@ -2,6 +2,7 @@ import { BrowserWindow, Session, WebContents, WebContentsView } from 'electron';
 import {
   chromeInsets,
   ChromeLayout,
+  TabGroup,
   TabListState,
   TabState,
 } from '../shared/types';
@@ -29,7 +30,7 @@ export interface TabManagerOptions {
   /** Session for tab pages (defaults to the default session). */
   session?: Session;
   /** Called for Ctrl+Shift+N inside a page. */
-  onNewPrivateWindow?: () => void;
+  onTogglePrivateMode?: () => void;
   /** Called for Ctrl+D inside a page. */
   onToggleBookmark?: () => void;
   /** Called for Ctrl+F inside a page. */
@@ -52,7 +53,10 @@ interface Tab {
   favicon: string | null;
   loading: boolean;
   pinned: boolean;
+  groupId: string | null;
 }
+
+const GROUP_COLORS = ['#7cc4ff', '#ff8a80', '#ffd180', '#b9f6ca', '#d1c4e9', '#ff80ab'];
 
 interface HistoryApi {
   canGoBack(): boolean;
@@ -75,11 +79,16 @@ export class TabManager {
   private order: number[] = [];
   private activeId: number | null = null;
   private nextId = 1;
+  private session: Session | undefined;
+  private groups = new Map<string, TabGroup>();
+  private nextGroupId = 1;
 
   constructor(
     private readonly win: BrowserWindow,
     private readonly opts: TabManagerOptions,
-  ) {}
+  ) {
+    this.session = opts.session;
+  }
 
   getActiveId(): number | null {
     return this.activeId;
@@ -112,6 +121,7 @@ export class TabManager {
         canGoBack: history.canGoBack(),
         canGoForward: history.canGoForward(),
         pinned: tab.pinned,
+        groupId: tab.groupId,
       };
     });
   }
@@ -124,11 +134,20 @@ export class TabManager {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        session: this.opts.session,
+        session: this.session,
       },
     });
 
-    const tab: Tab = { id, view, title: 'New Tab', url: '', favicon: null, loading: false, pinned: false };
+    const tab: Tab = {
+      id,
+      view,
+      title: 'New Tab',
+      url: '',
+      favicon: null,
+      loading: false,
+      pinned: false,
+      groupId: null,
+    };
     this.tabs.set(id, tab);
     this.order.push(id);
     // Index 0 keeps tab views below chrome overlays (e.g. the downloads panel).
@@ -151,10 +170,9 @@ export class TabManager {
     if (!tab) return;
 
     const index = this.order.indexOf(id);
-    this.win.contentView.removeChildView(tab.view);
-    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
-    this.tabs.delete(id);
+    this.destroyTab(id);
     this.order.splice(index, 1);
+    this.cleanupGroups();
 
     if (this.order.length === 0) {
       this.activeId = null;
@@ -246,6 +264,10 @@ export class TabManager {
     const tab = this.tabs.get(id);
     if (!tab) return;
     tab.pinned = !tab.pinned;
+    if (tab.pinned && tab.groupId) {
+      tab.groupId = null;
+      this.cleanupGroups();
+    }
     if (tab.pinned) {
       const pinnedCount = this.order.filter((other) => other !== id && this.tabs.get(other)?.pinned).length;
       this.order = this.order.filter((other) => other !== id);
@@ -295,6 +317,93 @@ export class TabManager {
 
   private searchUrl(): string {
     return this.opts.getSearchUrl?.() ?? 'https://duckduckgo.com/?q=';
+  }
+
+  /** Switch the session used by tabs (private mode), recreating all tabs. */
+  setSession(session?: Session): void {
+    this.session = session;
+    this.groups.clear();
+    for (const id of [...this.order]) this.destroyTab(id);
+    this.order = [];
+    this.activeId = null;
+    this.newTab();
+  }
+
+  getTabInfo(id: number): { pinned: boolean; groupId: string | null } | null {
+    const tab = this.tabs.get(id);
+    return tab ? { pinned: tab.pinned, groupId: tab.groupId } : null;
+  }
+
+  createGroup(tabId: number): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return;
+    const id = `group-${this.nextGroupId++}`;
+    this.groups.set(id, {
+      id,
+      name: `Group ${this.nextGroupId - 1}`,
+      color: GROUP_COLORS[(this.nextGroupId - 2) % GROUP_COLORS.length],
+      collapsed: false,
+    });
+    this.assignGroup(tab, id);
+    this.emit();
+  }
+
+  addToGroup(tabId: number, groupId: string): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab || !this.groups.has(groupId)) return;
+    this.assignGroup(tab, groupId);
+    this.emit();
+  }
+
+  removeFromGroup(tabId: number): void {
+    const tab = this.tabs.get(tabId);
+    if (!tab?.groupId) return;
+    tab.groupId = null;
+    this.cleanupGroups();
+    this.emit();
+  }
+
+  toggleGroup(groupId: string): void {
+    const group = this.groups.get(groupId);
+    if (!group) return;
+    group.collapsed = !group.collapsed;
+    this.emit();
+  }
+
+  renameGroup(groupId: string, name: string): void {
+    const group = this.groups.get(groupId);
+    const trimmed = name.trim();
+    if (!group || !trimmed) return;
+    group.name = trimmed.slice(0, 40);
+    this.emit();
+  }
+
+  private assignGroup(tab: Tab, groupId: string): void {
+    tab.groupId = groupId;
+    tab.pinned = false;
+
+    const members = this.order.filter(
+      (id) => id !== tab.id && this.tabs.get(id)?.groupId === groupId,
+    );
+    const last = members[members.length - 1];
+    this.order = this.order.filter((id) => id !== tab.id);
+    const index = last === undefined ? this.order.length : this.order.indexOf(last) + 1;
+    this.order.splice(index, 0, tab.id);
+  }
+
+  private cleanupGroups(): void {
+    for (const [id] of this.groups) {
+      const used = [...this.tabs.values()].some((tab) => tab.groupId === id);
+      if (!used) this.groups.delete(id);
+    }
+  }
+
+  private destroyTab(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    this.win.contentView.removeChildView(tab.view);
+    if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
+    this.tabs.delete(id);
   }
 
   private activeTab(): Tab | undefined {
@@ -383,7 +492,7 @@ export class TabManager {
         this.opts.onToggleFullscreen?.();
       } else if (ctrl && input.shift && key === 'n') {
         event.preventDefault();
-        this.opts.onNewPrivateWindow?.();
+        this.opts.onTogglePrivateMode?.();
       } else if (ctrl && key === 'd') {
         event.preventDefault();
         this.opts.onToggleBookmark?.();
@@ -427,7 +536,15 @@ export class TabManager {
     });
   }
 
+  getGroups(): TabGroup[] {
+    return [...this.groups.values()];
+  }
+
   private emit(): void {
-    this.opts.onStateChanged({ tabs: this.getStates(), activeId: this.activeId });
+    this.opts.onStateChanged({
+      tabs: this.getStates(),
+      groups: this.getGroups(),
+      activeId: this.activeId,
+    });
   }
 }

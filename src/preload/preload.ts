@@ -42,7 +42,13 @@ const api: JaklynApi = {
     ipcRenderer.invoke('bookmarks:toggle', url, title) as Promise<BookmarkEntry[]>,
   removeBookmark: (url: string) =>
     ipcRenderer.invoke('bookmarks:remove', url) as Promise<BookmarkEntry[]>,
-  newPrivateWindow: () => ipcRenderer.invoke('window:new-private') as Promise<void>,
+  togglePrivateMode: () => ipcRenderer.invoke('window:toggle-private') as Promise<void>,
+  isPrivateMode: () => ipcRenderer.invoke('window:is-private') as Promise<boolean>,
+  showTabMenu: (tabId: number, x: number, y: number) =>
+    ipcRenderer.invoke('tab:menu', tabId, x, y) as Promise<void>,
+  toggleGroup: (groupId: string) => ipcRenderer.invoke('group:toggle', groupId) as Promise<void>,
+  renameGroup: (groupId: string, name: string) =>
+    ipcRenderer.invoke('group:rename', groupId, name) as Promise<void>,
   getSettings: () => ipcRenderer.invoke('settings:get') as Promise<Settings>,
   updateSettings: (patch: Partial<Settings>) =>
     ipcRenderer.invoke('settings:update', patch) as Promise<Settings>,
@@ -76,6 +82,9 @@ const api: JaklynApi = {
   },
   onBookmarks: (cb: (bookmarks: BookmarkEntry[]) => void) => {
     ipcRenderer.on('bookmarks:update', (_event, bookmarks: BookmarkEntry[]) => cb(bookmarks));
+  },
+  onPrivateMode: (cb: (isPrivate: boolean) => void) => {
+    ipcRenderer.on('window:private', (_event, isPrivate: boolean) => cb(isPrivate));
   },
   onFindResult: (cb: (result: FindResult) => void) => {
     ipcRenderer.on('find:result', (_event, result: FindResult) => cb(result));

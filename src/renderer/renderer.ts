@@ -3,10 +3,9 @@ const api = window.jaklyn;
 let tabs: TabState[] = [];
 let activeId: number | null = null;
 let bookmarks: BookmarkEntry[] = [];
+let groups: TabGroup[] = [];
 let addressFocused = false;
 let openPanel: PanelMode = 'none';
-
-const isPrivateWindow = new URLSearchParams(location.search).get('private') === '1';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -21,11 +20,6 @@ const els = {
   bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
   menuBtn: $<HTMLButtonElement>('menu-btn'),
 };
-
-if (isPrivateWindow) {
-  document.body.classList.add('private-window');
-  document.title = 'Jaklyn Browser (Private)';
-}
 
 const activeTab = (): TabState | undefined => tabs.find((tab) => tab.id === activeId);
 
@@ -46,9 +40,25 @@ function displayUrl(url: string): string {
 function renderTabs(): void {
   els.tabs.replaceChildren();
 
+  const groupsById = new Map(groups.map((group) => [group.id, group]));
+  const renderedGroups = new Set<string>();
+
   for (const tab of tabs) {
+    const group = tab.groupId ? groupsById.get(tab.groupId) : undefined;
+    if (group) {
+      if (!renderedGroups.has(group.id)) {
+        renderedGroups.add(group.id);
+        els.tabs.append(groupPill(group));
+      }
+      if (group.collapsed) continue;
+    }
+
     const el = document.createElement('div');
     el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.pinned ? ' pinned' : '');
+    if (group) {
+      el.classList.add('grouped');
+      el.style.setProperty('--group-color', group.color);
+    }
 
     if (tab.loading) {
       const spinner = document.createElement('span');
@@ -85,7 +95,7 @@ function renderTabs(): void {
     el.addEventListener('click', () => void api.activateTab(tab.id));
     el.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      void api.togglePin(tab.id);
+      void api.showTabMenu(tab.id, event.clientX, event.clientY);
     });
     el.addEventListener('auxclick', (event) => {
       if (event.button === 1) {
@@ -103,6 +113,50 @@ function fallbackIcon(): HTMLSpanElement {
   span.className = 'favicon-fallback';
   span.textContent = '◍';
   return span;
+}
+
+function groupPill(group: TabGroup): HTMLElement {
+  const pill = document.createElement('div');
+  pill.className = 'group-pill' + (group.collapsed ? ' collapsed' : '');
+  pill.style.setProperty('--group-color', group.color);
+  pill.title = group.collapsed ? 'Expand group' : 'Collapse group (double-click to rename)';
+  const name = document.createElement('span');
+  name.textContent = group.name;
+  pill.append(name);
+
+  pill.addEventListener('click', () => void api.toggleGroup(group.id));
+  pill.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    startRename(group, pill);
+  });
+  return pill;
+}
+
+function startRename(group: TabGroup, pill: HTMLElement): void {
+  const input = document.createElement('input');
+  input.className = 'group-rename';
+  input.value = group.name;
+  pill.replaceChildren(input);
+  input.focus();
+  input.select();
+
+  let done = false;
+  const commit = (): void => {
+    if (done) return;
+    done = true;
+    void api.renameGroup(group.id, input.value);
+  };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      done = true;
+      renderTabs();
+    }
+  });
+  input.addEventListener('blur', commit);
 }
 
 function renderToolbar(): void {
@@ -123,12 +177,20 @@ function renderToolbar(): void {
 
 function applyState(state: TabListState): void {
   tabs = state.tabs;
+  groups = state.groups ?? [];
   activeId = state.activeId;
   renderTabs();
   renderToolbar();
 }
 
 /* ---------- events ---------- */
+
+function setPrivateUi(isPrivate: boolean): void {
+  document.body.classList.toggle('private-window', isPrivate);
+  document.title = isPrivate ? 'Jaklyn Browser (Private)' : 'Jaklyn Browser';
+}
+
+void api.isPrivateMode().then(setPrivateUi);
 
 els.newTab.addEventListener('click', () => void api.newTab());
 
@@ -179,7 +241,7 @@ document.addEventListener('keydown', (event) => {
     void api.toggleFullscreen();
   } else if (ctrl && event.shiftKey && key === 'n') {
     event.preventDefault();
-    void api.newPrivateWindow();
+    void api.togglePrivateMode();
   } else if (ctrl && key === 'd') {
     event.preventDefault();
     toggleActiveBookmark();
@@ -223,6 +285,8 @@ api.onState(applyState);
 api.onPanelState((panel) => {
   openPanel = panel;
 });
+
+api.onPrivateMode(setPrivateUi);
 
 api.onSettings((values) => {
   applySettings(values);

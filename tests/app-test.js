@@ -23,6 +23,16 @@ class HeadlessView extends OriginalView {
   }
 }
 
+let lastMenuTemplate = null;
+const menuStub = {
+  setApplicationMenu: () => {},
+  buildFromTemplate: (template) => ({
+    popup: () => {
+      lastMenuTemplate = template;
+    },
+  }),
+};
+
 Module._load = function (request, ...rest) {
   if (request === 'electron') {
     return new Proxy(electron, {
@@ -32,6 +42,7 @@ Module._load = function (request, ...rest) {
         if (prop === 'dialog') {
           return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
         }
+        if (prop === 'Menu') return menuStub;
         return target[prop];
       },
     });
@@ -103,12 +114,32 @@ async function main() {
     (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
   );
 
-  // Pin a tab with a right click.
+  // Tab context menu (native menu stubbed in the harness).
   await chrome.executeJavaScript(
-    'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))',
+    'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 30 }))',
   );
   await sleep(400);
-  check('right-click pins tab', await chrome.executeJavaScript('!!document.querySelector(".tab.pinned")'));
+  check('tab context menu built', Array.isArray(lastMenuTemplate));
+  lastMenuTemplate.find((item) => item.label === 'Pin tab').click();
+  await sleep(500);
+  check('pin tab from menu', await chrome.executeJavaScript('!!document.querySelector(".tab.pinned")'));
+
+  await chrome.executeJavaScript(
+    '[...document.querySelectorAll(".tab")][1].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 30 }))',
+  );
+  await sleep(400);
+  lastMenuTemplate.find((item) => item.label === 'New group').click();
+  await sleep(500);
+  check('new group from menu', await chrome.executeJavaScript('!!document.querySelector(".group-pill")'));
+
+  await chrome.executeJavaScript('document.querySelector(".group-pill").click()');
+  await sleep(400);
+  check(
+    'group collapses',
+    await chrome.executeJavaScript('document.querySelector(".group-pill").classList.contains("collapsed")'),
+  );
+  await chrome.executeJavaScript('document.querySelector(".group-pill").click()');
+  await sleep(300);
 
   // Zoom in and reset.
   await chrome.executeJavaScript(
@@ -301,28 +332,33 @@ async function main() {
   }
   await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
 
-  // Private window: own in-memory session, and nothing lands in history.
-  await chrome.executeJavaScript('window.jaklyn.newPrivateWindow()');
-  await sleep(1500);
-  check('private window created', createdWindows.length === 2);
-  if (createdWindows[1]) {
-    const privateChrome = createdWindows[1].webContents;
-    check(
-      'private window marks its UI',
-      await privateChrome.executeJavaScript('document.body.classList.contains("private-window")'),
-    );
-    const privateTab = createdWindows[1].contentView.children.find(
-      (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
-    );
-    check('private tabs use an in-memory session', privateTab ? !privateTab.webContents.session.isPersistent() : false);
-    check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
+  // Private mode: same window switches session on and off.
+  check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
 
-    const countBefore = await privateChrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
-    await privateTab.webContents.loadURL('https://example.com/?private-visit');
-    await sleep(3000);
-    const countAfter = await privateChrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
-    check('private browsing not added to history', countAfter === countBefore, `${countBefore} -> ${countAfter}`);
-  }
+  await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+  await sleep(1500);
+  check('private mode keeps the same window', createdWindows.length === 1);
+  check(
+    'private mode marks the UI',
+    await chrome.executeJavaScript('document.body.classList.contains("private-window")'),
+  );
+  const privateTab = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  check('private tabs use an in-memory session', privateTab ? !privateTab.webContents.session.isPersistent() : false);
+
+  const countBefore = await chrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
+  await privateTab.webContents.loadURL('https://example.com/?private-visit');
+  await sleep(3000);
+  const countAfter = await chrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
+  check('private browsing not added to history', countAfter === countBefore, `${countBefore} -> ${countAfter}`);
+
+  await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+  await sleep(1200);
+  check(
+    'private mode off restores normal UI',
+    !(await chrome.executeJavaScript('document.body.classList.contains("private-window")')),
+  );
 
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');
