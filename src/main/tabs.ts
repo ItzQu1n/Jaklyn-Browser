@@ -36,6 +36,8 @@ export interface TabManagerOptions {
   onFind?: () => void;
   /** Called for Ctrl+P inside a page. */
   onPrint?: () => void;
+  /** Called for Ctrl+J inside a page. */
+  onDownloads?: () => void;
   /** Receives find-in-page match counts. */
   onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
   /** Per-site zoom persistence. */
@@ -391,6 +393,9 @@ export class TabManager {
       } else if (ctrl && key === 'p') {
         event.preventDefault();
         this.opts.onPrint?.();
+      } else if (ctrl && key === 'j') {
+        event.preventDefault();
+        this.opts.onDownloads?.();
       } else if (ctrl && (key === '=' || key === '+')) {
         event.preventDefault();
         this.zoom(1);

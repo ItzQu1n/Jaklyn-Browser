@@ -13,76 +13,18 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const els = {
   tabs: $<HTMLDivElement>('tabs'),
   newTab: $<HTMLButtonElement>('new-tab'),
-  privateBtn: $<HTMLButtonElement>('private-btn'),
   back: $<HTMLButtonElement>('back'),
   forward: $<HTMLButtonElement>('forward'),
   reload: $<HTMLButtonElement>('reload'),
   addressForm: $<HTMLFormElement>('address-form'),
   address: $<HTMLInputElement>('address'),
   bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
-  bookmarksBtn: $<HTMLButtonElement>('bookmarks-btn'),
-  mediaBtn: $<HTMLButtonElement>('media-btn'),
-  historyBtn: $<HTMLButtonElement>('history-btn'),
-  downloadsBtn: $<HTMLButtonElement>('downloads-btn'),
-  settingsBtn: $<HTMLButtonElement>('settings-btn'),
+  menuBtn: $<HTMLButtonElement>('menu-btn'),
 };
 
 if (isPrivateWindow) {
   document.body.classList.add('private-window');
   document.title = 'Jaklyn Browser (Private)';
-}
-
-let loadedCustomFont: string | null = null;
-
-function shade(hex: string, factor: number): string {
-  const value = parseInt(hex.slice(1), 16);
-  const r = Math.round(((value >> 16) & 0xff) * factor);
-  const g = Math.round(((value >> 8) & 0xff) * factor);
-  const b = Math.round((value & 0xff) * factor);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
-}
-
-function applySettings(values: Settings): void {
-  const root = document.documentElement.style;
-  root.setProperty('--bg-raised', values.topBarColor);
-  root.setProperty('--bg', shade(values.topBarColor, 0.85));
-  root.setProperty('--accent', values.accentColor);
-
-  document.body.classList.toggle('toolbar-bottom', values.toolbarPosition === 'bottom');
-  document.body.classList.toggle('tabs-left', values.tabStripPosition === 'left');
-
-  if (values.fontFamily === 'custom') {
-    document.body.style.fontFamily = "'JaklynCustom', system-ui, sans-serif";
-  } else if (values.fontFamily === 'system') {
-    document.body.style.fontFamily = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-  } else {
-    document.body.style.fontFamily = `'${values.fontFamily}', system-ui, sans-serif`;
-  }
-}
-
-async function applyCustomFont(font: CustomFont | null): Promise<void> {
-  const key = font?.name ?? null;
-  if (loadedCustomFont === key) return;
-  loadedCustomFont = key;
-
-  for (const face of [...document.fonts]) {
-    if (face.family === 'JaklynCustom') document.fonts.delete(face);
-  }
-  if (!font) return;
-
-  try {
-    const face = new FontFace('JaklynCustom', `url("${font.dataUrl}")`);
-    await face.load();
-    document.fonts.add(face);
-  } catch (error) {
-    console.error('Failed to load custom font:', error);
-  }
-}
-
-function refreshCustomFont(values: Settings): void {
-  void api.getCustomFont().then((font) => {
-    void applyCustomFont(values.fontFamily === 'custom' ? font : null);
-  });
 }
 
 const activeTab = (): TabState | undefined => tabs.find((tab) => tab.id === activeId);
@@ -189,15 +131,14 @@ function applyState(state: TabListState): void {
 /* ---------- events ---------- */
 
 els.newTab.addEventListener('click', () => void api.newTab());
-els.privateBtn.addEventListener('click', () => void api.newPrivateWindow());
 
 els.back.addEventListener('click', () => void api.back());
 els.forward.addEventListener('click', () => void api.forward());
-els.mediaBtn.addEventListener('click', () => void api.popOutMedia());
 els.bookmarkBtn.addEventListener('click', () => toggleActiveBookmark());
-els.bookmarksBtn.addEventListener('click', () => {
-  void api.setOpenPanel(openPanel === 'bookmarks' ? 'none' : 'bookmarks');
+els.menuBtn.addEventListener('click', () => {
+  void api.setOpenPanel(openPanel === 'menu' ? 'none' : 'menu');
 });
+
 els.reload.addEventListener('click', () => {
   const tab = activeTab();
   void (tab?.loading ? api.stop() : api.reload());
@@ -221,27 +162,10 @@ els.address.addEventListener('blur', () => {
   renderToolbar();
 });
 
-els.downloadsBtn.addEventListener('click', () => {
-  void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
-});
-
-els.historyBtn.addEventListener('click', () => {
-  void api.setOpenPanel(openPanel === 'history' ? 'none' : 'history');
-});
-
-els.settingsBtn.addEventListener('click', () => {
-  void api.setOpenPanel(openPanel === 'settings' ? 'none' : 'settings');
-});
-
 document.addEventListener('click', (event) => {
   if (openPanel === 'none') return;
   const target = event.target as Node;
-  if (
-    !els.downloadsBtn.contains(target) &&
-    !els.historyBtn.contains(target) &&
-    !els.settingsBtn.contains(target) &&
-    !els.bookmarksBtn.contains(target)
-  ) {
+  if (!els.menuBtn.contains(target)) {
     void api.setOpenPanel('none');
   }
 });
@@ -265,6 +189,9 @@ document.addEventListener('keydown', (event) => {
   } else if (ctrl && key === 'p') {
     event.preventDefault();
     void api.printPage();
+  } else if (ctrl && key === 'j') {
+    event.preventDefault();
+    void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
   } else if (ctrl && (key === '=' || key === '+')) {
     event.preventDefault();
     void api.zoomIn();
@@ -293,11 +220,6 @@ document.addEventListener('keydown', (event) => {
 
 api.onState(applyState);
 
-api.onDownloads((entries) => {
-  const hasActive = entries.some((entry) => entry.state === 'progressing');
-  els.downloadsBtn.classList.toggle('has-items', hasActive);
-});
-
 api.onPanelState((panel) => {
   openPanel = panel;
 });
@@ -317,11 +239,64 @@ api.onFocusAddressBar(() => els.address.focus());
 void api.getInitState().then((state) => {
   bookmarks = state.bookmarks ?? [];
   applyState(state);
-  const hasActive = state.downloads.some((entry) => entry.state === 'progressing');
-  els.downloadsBtn.classList.toggle('has-items', hasActive);
 });
 
 void api.getSettings().then((values) => {
   applySettings(values);
   refreshCustomFont(values);
 });
+
+/* ---------- theming ---------- */
+
+let loadedCustomFont: string | null = null;
+
+function shade(hex: string, factor: number): string {
+  const value = parseInt(hex.slice(1), 16);
+  const r = Math.round(((value >> 16) & 0xff) * factor);
+  const g = Math.round(((value >> 8) & 0xff) * factor);
+  const b = Math.round((value & 0xff) * factor);
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+}
+
+function applySettings(values: Settings): void {
+  const root = document.documentElement.style;
+  root.setProperty('--bg-raised', values.topBarColor);
+  root.setProperty('--bg', shade(values.topBarColor, 0.85));
+  root.setProperty('--accent', values.accentColor);
+
+  document.body.classList.toggle('toolbar-bottom', values.toolbarPosition === 'bottom');
+  document.body.classList.toggle('tabs-left', values.tabStripPosition === 'left');
+
+  if (values.fontFamily === 'custom') {
+    document.body.style.fontFamily = "'JaklynCustom', system-ui, sans-serif";
+  } else if (values.fontFamily === 'system') {
+    document.body.style.fontFamily = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  } else {
+    document.body.style.fontFamily = `'${values.fontFamily}', system-ui, sans-serif`;
+  }
+}
+
+async function applyCustomFont(font: CustomFont | null): Promise<void> {
+  const key = font?.name ?? null;
+  if (loadedCustomFont === key) return;
+  loadedCustomFont = key;
+
+  for (const face of [...document.fonts]) {
+    if (face.family === 'JaklynCustom') document.fonts.delete(face);
+  }
+  if (!font) return;
+
+  try {
+    const face = new FontFace('JaklynCustom', `url("${font.dataUrl}")`);
+    await face.load();
+    document.fonts.add(face);
+  } catch (error) {
+    console.error('Failed to load custom font:', error);
+  }
+}
+
+function refreshCustomFont(values: Settings): void {
+  void api.getCustomFont().then((font) => {
+    void applyCustomFont(values.fontFamily === 'custom' ? font : null);
+  });
+}

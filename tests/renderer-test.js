@@ -63,13 +63,8 @@ async function chromeTest() {
   click('back');
   click('forward');
   click('reload');
-  click('downloads-btn');
-  click('history-btn');
-  click('settings-btn');
-  click('media-btn');
+  click('menu-btn');
   click('bookmark-btn');
-  click('bookmarks-btn');
-  click('private-btn');
   const input = doc.getElementById('address');
   input.value = 'example.com';
   doc.getElementById('address-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -84,13 +79,8 @@ async function chromeTest() {
   check('chrome: back button', called('back'));
   check('chrome: forward button', called('forward'));
   check('chrome: reload button', called('reload'));
-  check('chrome: downloads button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'downloads'));
-  check('chrome: history button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'history'));
-  check('chrome: settings button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
-  check('chrome: media button pops out media', called('popOutMedia'));
+  check('chrome: menu button opens menu', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'menu'));
   check('chrome: bookmark button toggles bookmark', calls.some((c) => c[0] === 'toggleBookmark' && c[1] === 'https://example.com'));
-  check('chrome: bookmarks button opens panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'bookmarks'));
-  check('chrome: private button opens private window', called('newPrivateWindow'));
   check('chrome: Ctrl+F opens find', called('openFind'));
   check('chrome: Ctrl+P prints page', called('printPage'));
   check('chrome: Ctrl+= zooms in', called('zoomIn'));
@@ -98,7 +88,6 @@ async function chromeTest() {
   check('chrome: Ctrl+0 resets zoom', called('zoomReset'));
   check('chrome: right-click pins tab', calls.some((c) => c[0] === 'togglePin' && c[1] === 1));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
-  check('chrome: downloads badge for active download', doc.getElementById('downloads-btn').classList.contains('has-items'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
   check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
@@ -152,6 +141,44 @@ async function findPanelTest() {
 
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   check('find: Escape closes panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'));
+}
+
+async function menuPanelTest() {
+  const calls = [];
+  const { doc } = makeDom('menu.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      return Promise.resolve();
+    },
+  }));
+
+  const clickAction = (action) => doc.querySelector(`[data-action="${action}"]`).click();
+
+  clickAction('new-tab');
+  check(
+    'menu: new tab then closes',
+    calls.some((c) => c[0] === 'newTab') && calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'),
+  );
+
+  calls.length = 0;
+  clickAction('history');
+  check(
+    'menu: history switches panel without closing',
+    calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'history') &&
+      !calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'none'),
+  );
+
+  calls.length = 0;
+  clickAction('find');
+  check('menu: find opens find bar', calls.some((c) => c[0] === 'openFind'));
+
+  calls.length = 0;
+  clickAction('zoom-in');
+  check('menu: zoom in', calls.some((c) => c[0] === 'zoomIn'));
+
+  calls.length = 0;
+  clickAction('settings');
+  check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
 }
 
 async function downloadsPanelTest() {
@@ -507,6 +534,7 @@ function preloadSafetyTest() {
   await chromeTest();
   await pinnedTabTest();
   await findPanelTest();
+  await menuPanelTest();
   await downloadsPanelTest();
   await historyPanelTest();
   await bookmarksPanelTest();

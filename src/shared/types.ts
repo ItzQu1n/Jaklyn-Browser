@@ -46,6 +46,10 @@ export const BOOKMARKS_PANEL_WIDTH = 420;
 export const FIND_PANEL_HEIGHT = 52;
 export const FIND_PANEL_WIDTH = 360;
 
+/** Size of the main menu dropdown. */
+export const MENU_PANEL_HEIGHT = 520;
+export const MENU_PANEL_WIDTH = 300;
+
 /** Size of the settings panel overlaid under the toolbar. */
 export const SETTINGS_PANEL_HEIGHT = 400;
 export const SETTINGS_PANEL_WIDTH = 420;
@@ -57,7 +61,8 @@ export type PanelMode =
   | 'history'
   | 'settings'
   | 'bookmarks'
-  | 'find';
+  | 'find'
+  | 'menu';
 
 /** Result of a find-in-page request. */
 export interface FindResult {

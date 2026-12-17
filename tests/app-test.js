@@ -155,7 +155,32 @@ async function main() {
     : null;
   check('print to PDF writes file', !!pdf && pdf.slice(0, 4).toString() === '%PDF', pdf ? pdf.length + ' bytes' : 'missing');
 
-  await chrome.executeJavaScript('document.getElementById("settings-btn").click()');
+  await chrome.executeJavaScript('document.getElementById("menu-btn").click()');
+  await sleep(1000);
+  const menuView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('menu.html'),
+  );
+  check('menu panel opened', !!menuView);
+  if (menuView) {
+    const rows = await menuView.webContents.executeJavaScript(
+      '[...document.querySelectorAll(".menu-item")].map((b) => b.dataset.action).join(",")',
+    );
+    check(
+      'menu lists browser actions',
+      ['history', 'downloads', 'bookmarks', 'find', 'settings'].every((action) => rows.includes(action)),
+      rows,
+    );
+    await menuView.webContents.executeJavaScript('document.querySelector(\'[data-action="downloads"]\').click()');
+    await sleep(1000);
+    check(
+      'menu Downloads opens downloads panel',
+      win.contentView.children.some(
+        (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('downloads.html'),
+      ),
+    );
+  }
+
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('settings')");
   await sleep(1200);
   const views = win.contentView.children.filter((v) => typeof v.webContents !== 'undefined');
   const panel = views.find((v) => v.webContents.getURL().includes('settings.html'));
@@ -194,7 +219,7 @@ async function main() {
   await chrome.executeJavaScript("window.__panel = 'none'; window.jaklyn.onPanelState((p) => { window.__panel = p; });");
   await chrome.executeJavaScript("window.jaklyn.setOpenPanel('none')");
   await sleep(400);
-  await chrome.executeJavaScript('document.getElementById("settings-btn").click()');
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('settings')");
   await sleep(800);
   check('panel opens (state event)', (await chrome.executeJavaScript('window.__panel')) === 'settings');
 
@@ -245,7 +270,7 @@ async function main() {
   );
   await sleep(500);
 
-  await chrome.executeJavaScript('document.getElementById("history-btn").click()');
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('history')");
   await sleep(1200);
   const historyView = win.contentView.children.find(
     (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('history.html'),
@@ -258,7 +283,7 @@ async function main() {
     check('history contains visited page', entries.includes('example.com'), entries);
   }
 
-  await chrome.executeJavaScript('document.getElementById("bookmarks-btn").click()');
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('bookmarks')");
   await sleep(1000);
   const bookmarksView = win.contentView.children.find(
     (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('bookmarks.html'),
@@ -277,7 +302,7 @@ async function main() {
   await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
 
   // Private window: own in-memory session, and nothing lands in history.
-  await chrome.executeJavaScript('document.getElementById("private-btn").click()');
+  await chrome.executeJavaScript('window.jaklyn.newPrivateWindow()');
   await sleep(1500);
   check('private window created', createdWindows.length === 2);
   if (createdWindows[1]) {

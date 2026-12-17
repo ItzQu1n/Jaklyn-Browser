@@ -182,8 +182,7 @@ button {
   color: var(--text);
 }
 
-#new-tab,
-#private-btn {
+#new-tab {
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
@@ -193,8 +192,7 @@ button {
   color: var(--text-dim);
 }
 
-#new-tab:hover,
-#private-btn:hover {
+#new-tab:hover {
   background: var(--bg-raised);
   color: var(--text);
 }
@@ -244,8 +242,7 @@ body.tabs-left .tab {
   border-radius: 8px;
 }
 
-body.tabs-left #new-tab,
-body.tabs-left #private-btn {
+body.tabs-left #new-tab {
   margin: 0;
   align-self: flex-start;
 }
@@ -313,17 +310,3 @@ body.toolbar-bottom #toolbar {
   border-color: var(--accent);
 }
 
-#downloads-btn {
-  position: relative;
-}
-
-#downloads-btn.has-items::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}

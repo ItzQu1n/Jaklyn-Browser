@@ -14,6 +14,7 @@ for (const file of [
   'settings.html',
   'bookmarks.html',
   'find.html',
+  'menu.html',
   'style.css',
 ]) {
   fs.copyFileSync(path.join(src, file), path.join(dest, file));

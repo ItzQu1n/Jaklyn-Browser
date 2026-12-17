@@ -22,6 +22,8 @@ import {
   FIND_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
   HISTORY_PANEL_WIDTH,
+  MENU_PANEL_HEIGHT,
+  MENU_PANEL_WIDTH,
   PanelMode,
   SEARCH_ENGINES,
   SETTINGS_PANEL_HEIGHT,
@@ -62,6 +64,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   settings: 'settings.html',
   bookmarks: 'bookmarks.html',
   find: 'find.html',
+  menu: 'menu.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -70,6 +73,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   settings: { width: SETTINGS_PANEL_WIDTH, height: SETTINGS_PANEL_HEIGHT },
   bookmarks: { width: BOOKMARKS_PANEL_WIDTH, height: BOOKMARKS_PANEL_HEIGHT },
   find: { width: FIND_PANEL_WIDTH, height: FIND_PANEL_HEIGHT },
+  menu: { width: MENU_PANEL_WIDTH, height: MENU_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -127,6 +131,7 @@ function createWindow(options: { private?: boolean } = {}): AppWindow {
     zoomStore: zoomStore ?? undefined,
     onFind: () => openFind(state),
     onPrint: () => void printActivePage(state),
+    onDownloads: () => setOpenPanel(state, 'downloads'),
     onFoundInPage: (result) => {
       if (state.panelMode === 'find') state.panelView.webContents.send('find:result', result);
     },
@@ -425,7 +430,9 @@ function registerIpc(): void {
     const state = windowFor(event.sender);
     if (state) toggleFullscreen(state.win);
   });
-  ipcMain.handle('window:new-private', () => createWindow({ private: true }));
+  ipcMain.handle('window:new-private', () => {
+    createWindow({ private: true });
+  });
   ipcMain.handle('chrome:open-panel', (event, mode: PanelMode) => {
     const state = windowFor(event.sender);
     if (state) setOpenPanel(state, mode);
