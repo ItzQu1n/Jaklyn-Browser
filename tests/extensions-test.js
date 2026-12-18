@@ -156,3 +156,33 @@ test('rejects a corrupt archive', async () => {
   fs.writeFileSync(crxPath, Buffer.from('not a real archive'));
   await assert.rejects(() => unpackExtension(crxPath, scratch('corrupt')), ExtensionError);
 });
+
+/* ---------------- Task 3: compatibility ---------------- */
+
+test('reports supported permissions', () => {
+  const { analyzeExtension } = require('../dist/main/extensions/compat.js');
+  const report = analyzeExtension(fixture('simple-mv3'));
+  const storage = report.capabilities.find((c) => c.name === 'storage');
+  assert.equal(storage.status, 'supported');
+  assert.equal(report.name, 'Simple Test Extension');
+  assert.equal(report.manifestVersion, 3);
+});
+
+test('reports unsupported permissions and partial features', () => {
+  const { analyzeExtension } = require('../dist/main/extensions/compat.js');
+  const report = analyzeExtension(fixture('rich-mv2'));
+  const byName = (name) => report.capabilities.find((c) => c.name === name);
+  assert.equal(byName('nativeMessaging').status, 'unsupported');
+  assert.equal(byName('contextMenus').status, 'unsupported');
+  assert.equal(byName('webRequest').status, 'supported');
+  assert.equal(byName('action popup').status, 'partial');
+  assert.equal(byName('content scripts').status, 'supported');
+});
+
+test('reports unknown permissions as unsupported with a note', () => {
+  const { analyzeExtension } = require('../dist/main/extensions/compat.js');
+  const report = analyzeExtension(fixture('rich-mv2'));
+  const unknown = report.capabilities.find((c) => c.name === 'someFutureApi');
+  assert.equal(unknown.status, 'unsupported');
+  assert.match(unknown.detail, /may still work/);
+});

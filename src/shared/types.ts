@@ -168,6 +168,25 @@ export interface BookmarkEntry {
   addedAt: number;
 }
 
+export type CompatStatus = 'supported' | 'partial' | 'unsupported';
+
+/** One extension API or manifest feature and how well the browser supports it. */
+export interface CompatCapability {
+  name: string;
+  status: CompatStatus;
+  detail?: string;
+}
+
+/** What an extension needs and what the browser can actually provide. */
+export interface CompatReport {
+  manifestVersion: number;
+  name: string;
+  version: string;
+  permissions: string[];
+  hostPermissions: string[];
+  capabilities: CompatCapability[];
+}
+
 export interface InitState extends TabListState {
   downloads: DownloadState[];
   bookmarks: BookmarkEntry[];

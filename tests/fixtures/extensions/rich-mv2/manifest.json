@@ -1,0 +1,8 @@
+{
+  "manifest_version": 2,
+  "name": "Rich MV2",
+  "version": "2.1.0",
+  "permissions": ["contextMenus", "nativeMessaging", "webRequest", "someFutureApi"],
+  "browser_action": { "default_popup": "popup.html" },
+  "content_scripts": [{ "matches": ["https://*/*"], "js": ["content.js"] }]
+}
