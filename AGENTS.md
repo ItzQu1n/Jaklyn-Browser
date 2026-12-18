@@ -4,6 +4,8 @@
 
 Jaklyn Browser: a minimal tabbed Electron browser in TypeScript.
 
+The full engineering guide (architecture, conventions, recipes, testing) lives in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) - read it before making changes.
+
 ## Conventions
 
 - Keep TypeScript strict; run `npm run build` after changes.

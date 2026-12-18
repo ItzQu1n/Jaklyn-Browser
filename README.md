@@ -97,6 +97,8 @@ npm test         # renderer + store unit tests (jsdom)
 npm run test:app # drives the real app headlessly (needs a Linux box without display needs)
 ```
 
+See [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) for the architecture, conventions and step-by-step recipes.
+
 ## License
 
 [MIT](LICENSE)
