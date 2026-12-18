@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   BookmarkEntry,
   CustomFont,
@@ -56,6 +56,7 @@ const api: JaklynApi = {
   removeExtension: (id: string) => ipcRenderer.invoke('extensions:remove', id) as Promise<void>,
   setExtensionEnabled: (id: string, enabled: boolean) =>
     ipcRenderer.invoke('extensions:enable', id, enabled) as Promise<void>,
+  getFilePath: (file: File) => webUtils.getPathForFile(file),
   renameGroup: (groupId: string, name: string) =>
     ipcRenderer.invoke('group:rename', groupId, name) as Promise<void>,
   getSettings: () => ipcRenderer.invoke('settings:get') as Promise<Settings>,

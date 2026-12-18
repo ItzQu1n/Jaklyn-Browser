@@ -128,6 +128,24 @@
 
   els.install.addEventListener('click', () => runInstall(api.pickAndInstallExtension()));
 
+  els.dropzone.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    els.dropzone.classList.add('dragging');
+  });
+  els.dropzone.addEventListener('dragleave', () => els.dropzone.classList.remove('dragging'));
+  els.dropzone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    els.dropzone.classList.remove('dragging');
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    const source = api.getFilePath(file);
+    if (!source) {
+      showError('Could not read the dropped file path.');
+      return;
+    }
+    runInstall(api.installExtension(source));
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void api.setOpenPanel('none');
   });

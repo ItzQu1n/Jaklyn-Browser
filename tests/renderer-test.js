@@ -367,6 +367,8 @@ async function extensionsPanelTest() {
     setExtensionEnabled: (id, enabled) => { calls.push(['setExtensionEnabled', id, enabled]); return Promise.resolve(); },
     removeExtension: (id) => { calls.push(['removeExtension', id]); return Promise.resolve(); },
     pickAndInstallExtension: () => { calls.push(['pickAndInstallExtension']); return Promise.resolve(null); },
+    getFilePath: (file) => '/fake/' + file.name,
+    installExtension: (source) => { calls.push(['installExtension', source]); return Promise.resolve(info); },
     onExtensions: () => {},
   }));
 
@@ -385,6 +387,13 @@ async function extensionsPanelTest() {
 
   doc.getElementById('install').click();
   check('extensions: install button', calls.some((c) => c[0] === 'pickAndInstallExtension'));
+
+  const drop = new window.Event('drop', { bubbles: true, cancelable: true });
+  const droppedFile = new window.File(['x'], 'ext.zip');
+  Object.defineProperty(drop, 'dataTransfer', { value: { files: [droppedFile] } });
+  doc.getElementById('dropzone').dispatchEvent(drop);
+  await tick();
+  check('extensions: dropping a file installs it', calls.some((c) => c[0] === 'installExtension' && c[1] === '/fake/ext.zip'));
 }
 
 async function settingsPanelTest() {

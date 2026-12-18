@@ -243,6 +243,8 @@ export interface JaklynApi {
   pickAndInstallExtension(): Promise<ExtensionInfo | null>;
   removeExtension(id: string): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
+  /** Absolute path of a dropped file (empty when unavailable). */
+  getFilePath(file: File): string;
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   getSearchEngines(): Promise<SearchEngine[]>;
