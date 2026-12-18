@@ -49,3 +49,110 @@ test('falls back to the raw name without _locales', () => {
   const manifest = { ...readManifest(fixture('msg-name')), name: '__MSG_missing__' };
   assert.equal(resolveName(fixture('msg-name'), manifest), '__MSG_missing__');
 });
+
+/* ---------------- Task 2: unpacking ---------------- */
+
+const AdmZip = require('adm-zip');
+
+function makeZip(filePath, entries) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const zip = new AdmZip();
+  for (const [name, data] of Object.entries(entries)) zip.addFile(name, Buffer.from(data));
+  zip.writeZip(filePath);
+  return filePath;
+}
+
+test('unpacks a folder', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const target = scratch('folder');
+  await unpackExtension(fixture('simple-mv3'), target);
+  assert.ok(fs.existsSync(path.join(target, 'manifest.json')));
+});
+
+test('unpacks a zip', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const zipPath = makeZip(scratch('simple.zip'), { 'manifest.json': '{"name":"x"}' });
+  const target = scratch('zip');
+  await unpackExtension(zipPath, target);
+  assert.ok(fs.existsSync(path.join(target, 'manifest.json')));
+});
+
+test('strips the crx header', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const zip = new AdmZip();
+  zip.addLocalFolder(fixture('simple-mv3'));
+  const zipBuffer = zip.toBuffer();
+  const header = Buffer.alloc(12);
+  header.write('Cr24', 0);
+  header.writeUInt32LE(3, 4);
+  header.writeUInt32LE(4, 8);
+  const crxPath = scratch('simple.crx');
+  fs.writeFileSync(crxPath, Buffer.concat([header, Buffer.from([0, 0, 0, 0]), zipBuffer]));
+  const target = scratch('crx');
+  await unpackExtension(crxPath, target);
+  assert.ok(fs.existsSync(path.join(target, 'manifest.json')));
+});
+
+// Builds a stored (uncompressed) zip whose entry name is kept verbatim -
+// adm-zip sanitizes names on write, so the evil entry must be handcrafted.
+function makeRawStoredZip(filePath, name, data) {
+  const zlib = require('node:zlib');
+  const nameBuf = Buffer.from(name, 'utf8');
+  const dataBuf = Buffer.from(data);
+  const crc = zlib.crc32(dataBuf);
+
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(dataBuf.length, 18);
+  local.writeUInt32LE(dataBuf.length, 22);
+  local.writeUInt16LE(nameBuf.length, 26);
+
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(dataBuf.length, 20);
+  central.writeUInt32LE(dataBuf.length, 24);
+  central.writeUInt16LE(nameBuf.length, 28);
+
+  const localPart = Buffer.concat([local, nameBuf, dataBuf]);
+  const centralPart = Buffer.concat([central, nameBuf]);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(centralPart.length, 12);
+  eocd.writeUInt32LE(localPart.length, 16);
+
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, Buffer.concat([localPart, centralPart, eocd]));
+}
+
+test('rejects zip-slip entries', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const { ExtensionError } = require('../dist/main/extensions/manifest.js');
+  const zipPath = scratch('evil.zip');
+  makeRawStoredZip(zipPath, '../escaped.txt', 'evil');
+  const target = scratch('evil-out');
+  await assert.rejects(() => unpackExtension(zipPath, target), ExtensionError);
+  assert.ok(!fs.existsSync(scratch('escaped.txt')));
+});
+
+test('rejects oversized archives', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const { ExtensionError } = require('../dist/main/extensions/manifest.js');
+  const zipPath = makeZip(scratch('big.zip'), { 'data.txt': Buffer.alloc(2048) });
+  await assert.rejects(() => unpackExtension(zipPath, scratch('big'), { maxBytes: 1024 }), ExtensionError);
+});
+
+test('rejects a corrupt archive', async () => {
+  const { unpackExtension } = require('../dist/main/extensions/unpack.js');
+  const { ExtensionError } = require('../dist/main/extensions/manifest.js');
+  const crxPath = scratch('corrupt.crx');
+  fs.mkdirSync(path.dirname(crxPath), { recursive: true });
+  fs.writeFileSync(crxPath, Buffer.from('not a real archive'));
+  await assert.rejects(() => unpackExtension(crxPath, scratch('corrupt')), ExtensionError);
+});
