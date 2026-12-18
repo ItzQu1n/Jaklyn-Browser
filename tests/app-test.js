@@ -459,6 +459,8 @@ async function main() {
       'document.getElementById("title")?.textContent',
     );
     check('extension popup rendered', popupTitle === 'Popup works', String(popupTitle));
+    const popupBounds = popupView.getBounds();
+    check('extension popup fits its content', popupBounds.height < 620, JSON.stringify(popupBounds));
   }
   await chrome.executeJavaScript("window.jaklyn.setOpenPanel('none')");
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(popupExtId)})`);

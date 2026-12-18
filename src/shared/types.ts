@@ -55,7 +55,7 @@ export const EXTENSIONS_PANEL_HEIGHT = 460;
 export const EXTENSIONS_PANEL_WIDTH = 460;
 
 /** Size of an extension's popup panel. */
-export const EXTENSION_POPUP_HEIGHT = 520;
+export const EXTENSION_POPUP_HEIGHT = 620;
 export const EXTENSION_POPUP_WIDTH = 420;
 
 /** Size of the settings panel overlaid under the toolbar. */

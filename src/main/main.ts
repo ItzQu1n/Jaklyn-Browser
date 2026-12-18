@@ -60,6 +60,7 @@ interface AppWindow {
   panelMode: PanelMode;
   isPrivate: boolean;
   popupExtensionId: string | null;
+  popupContentHeight: number | null;
 }
 
 let settings: SettingsStore | null = null;
@@ -165,6 +166,7 @@ function createWindow(): AppWindow {
     panelMode: 'none',
     isPrivate: false,
     popupExtensionId: null,
+    popupContentHeight: null,
   };
   windows.add(state);
 
@@ -321,8 +323,13 @@ function layoutPanel(state: AppWindow): void {
     : chromeInsets(chromeLayout());
   const target = PANEL_SIZES[state.panelMode === 'none' ? 'downloads' : state.panelMode];
   const panelWidth = Math.min(target.width, Math.max(0, width - 20));
+
+  let desiredHeight = target.height;
+  if (state.panelMode === 'extension-popup' && state.popupContentHeight) {
+    desiredHeight = Math.max(120, Math.min(target.height, state.popupContentHeight));
+  }
   const panelHeight = Math.min(
-    target.height,
+    desiredHeight,
     Math.max(0, height - insets.top - insets.bottom - 10),
   );
   // Sit under the toolbar when it is on top, above it when it is docked at the bottom.
@@ -342,9 +349,29 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
     if (mode === 'extension-popup') {
       const action = extensionActions().find((entry) => entry.id === state.popupExtensionId);
       if (action) {
-        void state.panelView.webContents.loadURL(
-          `chrome-extension://${action.id}/${action.popupPath}`,
-        );
+        state.popupContentHeight = null;
+        const contents = state.panelView.webContents;
+        void contents
+          .loadURL(`chrome-extension://${action.id}/${action.popupPath}`)
+          .then(async () => {
+            try {
+              // Size the panel to the extension's own popup content.
+              const measured = await contents.executeJavaScript(
+                'document.body ? document.body.scrollHeight : document.documentElement.scrollHeight',
+              );
+              if (
+                state.panelMode === 'extension-popup' &&
+                typeof measured === 'number' &&
+                measured > 0
+              ) {
+                state.popupContentHeight = measured;
+                layoutPanel(state);
+              }
+            } catch {
+              // The popup navigated away while measuring.
+            }
+          })
+          .catch(() => {});
       }
     } else {
       void state.panelView.webContents.loadFile(
