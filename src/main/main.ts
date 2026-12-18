@@ -105,7 +105,20 @@ async function fetchRegistry(): Promise<{
   baseUrl: string;
   entries: ReturnType<typeof parseRegistry>['extensions'];
 }> {
-  const response = await net.fetch(REGISTRY_URL);
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The extension registry did not respond (network timeout)')),
+      15000,
+    );
+  });
+
+  let response: Awaited<ReturnType<typeof net.fetch>>;
+  try {
+    response = await Promise.race([net.fetch(REGISTRY_URL), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
   if (!response.ok) throw new Error(`Could not load the extension registry (${response.status})`);
   const index = parseRegistry(await response.text());
   return {
