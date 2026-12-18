@@ -1,0 +1,1 @@
+{ "manifest_version": 2, "name": "Notify Ext", "version": "1.0.0", "permissions": ["notifications"], "background": { "scripts": ["background.js"], "persistent": false } }

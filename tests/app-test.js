@@ -1,5 +1,6 @@
 // Runs the real Jaklyn main process headlessly (offscreen rendering) and drives the UI.
 // Requires a display-less Linux box; run with: npm run test:app
+const fs = require('fs');
 const path = require('path');
 const electron = require('electron');
 const { app } = electron;
@@ -441,6 +442,22 @@ async function main() {
   }
   await chrome.executeJavaScript("window.jaklyn.setOpenPanel('none')");
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(popupExtId)})`);
+  await sleep(300);
+
+  // The compatibility shims are injected on install.
+  const notifyFixture = path.join(__dirname, 'fixtures', 'extensions', 'notify-ext');
+  const notifyName = await chrome.executeJavaScript(
+    `window.jaklyn.installExtension(${JSON.stringify(notifyFixture)}).then((e) => e.name)`,
+  );
+  check('shimmed extension installs', notifyName === 'Notify Ext', String(notifyName));
+  check(
+    'shim injected on install',
+    fs.existsSync(path.join(app.getPath('userData'), 'extensions', 'notify-ext-1-0-0', 'jaklyn-shims.js')),
+  );
+  const notifyId = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensions().then((l) => l.find((e) => e.name === "Notify Ext").id)',
+  );
+  await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(notifyId)})`);
   await sleep(300);
 
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
