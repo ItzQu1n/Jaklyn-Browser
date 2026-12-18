@@ -38,6 +38,7 @@ click **More info** → **Run anyway**.
 - **Media pop-out** - hover a video for a pop-out button (or use the toolbar button) to send it to Picture-in-Picture
 - **Fullscreen** - `F11`, including HTML5 fullscreen from pages
 - **Settings** - top bar & accent colors (the accent applies across the chrome, panels and new-tab page), UI font (system fonts or your own uploaded font file), search engine picker (DuckDuckGo, Google, Bing, Brave, Ecosia, Qwant, Startpage, Yahoo), and layout: toolbar on top or bottom, tabs on top or as a left sidebar
+- **Extensions** - install unpacked Chromium extensions from a folder, `.zip` or `.crx` (button or drag & drop), with a compatibility report, enable/disable and remove
 - **Dark UI** - favicons, loading spinners and per-tab titles
 
 ## Keyboard shortcuts
