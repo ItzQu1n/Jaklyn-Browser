@@ -54,6 +54,10 @@ export const MENU_PANEL_WIDTH = 300;
 export const EXTENSIONS_PANEL_HEIGHT = 460;
 export const EXTENSIONS_PANEL_WIDTH = 460;
 
+/** Size of an extension's popup panel. */
+export const EXTENSION_POPUP_HEIGHT = 520;
+export const EXTENSION_POPUP_WIDTH = 420;
+
 /** Size of the settings panel overlaid under the toolbar. */
 export const SETTINGS_PANEL_HEIGHT = 400;
 export const SETTINGS_PANEL_WIDTH = 420;
@@ -67,7 +71,8 @@ export type PanelMode =
   | 'bookmarks'
   | 'find'
   | 'menu'
-  | 'extensions';
+  | 'extensions'
+  | 'extension-popup';
 
 /** Result of a find-in-page request. */
 export interface FindResult {
@@ -182,6 +187,15 @@ export type {
   RegistryEntry,
 } from 'jaklyn-ext-compat';
 
+/** A toolbar action an installed extension provides. */
+export interface ExtensionActionInfo {
+  id: string;
+  name: string;
+  /** Data URL of the extension icon, if it has one. */
+  icon: string | null;
+  popupPath: string;
+}
+
 export interface InitState extends TabListState {
   downloads: DownloadState[];
   bookmarks: BookmarkEntry[];
@@ -224,6 +238,8 @@ export interface JaklynApi {
   pickAndInstallExtension(): Promise<ExtensionInfo | null>;
   removeExtension(id: string): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
+  getExtensionActions(): Promise<ExtensionActionInfo[]>;
+  openExtensionPopup(id: string): Promise<void>;
   getExtensionRegistry(): Promise<RegistryEntry[]>;
   installRegistryExtension(id: string): Promise<ExtensionInfo>;
   openRegistryExtension(id: string): Promise<void>;

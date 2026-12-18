@@ -18,8 +18,32 @@ const els = {
   addressForm: $<HTMLFormElement>('address-form'),
   address: $<HTMLInputElement>('address'),
   bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
+  extActions: $<HTMLDivElement>('ext-actions'),
   menuBtn: $<HTMLButtonElement>('menu-btn'),
 };
+
+function renderExtensionActions(actions: ExtensionActionInfo[]): void {
+  if (!Array.isArray(actions)) return;
+  els.extActions.replaceChildren();
+
+  for (const action of actions) {
+    const button = document.createElement('button');
+    button.className = 'nav-btn ext-btn';
+    button.title = action.name;
+
+    if (action.icon) {
+      const img = document.createElement('img');
+      img.src = action.icon;
+      img.alt = '';
+      button.append(img);
+    } else {
+      button.textContent = action.name.slice(0, 1).toUpperCase();
+    }
+
+    button.addEventListener('click', () => void api.openExtensionPopup(action.id));
+    els.extActions.append(button);
+  }
+}
 
 const activeTab = (): TabState | undefined => tabs.find((tab) => tab.id === activeId);
 
@@ -227,7 +251,7 @@ els.address.addEventListener('blur', () => {
 document.addEventListener('click', (event) => {
   if (openPanel === 'none') return;
   const target = event.target as Node;
-  if (!els.menuBtn.contains(target)) {
+  if (!els.menuBtn.contains(target) && !els.extActions.contains(target)) {
     void api.setOpenPanel('none');
   }
 });
@@ -297,6 +321,12 @@ api.onBookmarks((entries) => {
   bookmarks = entries;
   renderToolbar();
 });
+
+api.onExtensions(() => {
+  void api.getExtensionActions().then(renderExtensionActions);
+});
+
+void api.getExtensionActions().then(renderExtensionActions);
 
 api.onFocusAddressBar(() => els.address.focus());
 

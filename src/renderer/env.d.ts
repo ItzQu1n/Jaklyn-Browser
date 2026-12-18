@@ -9,6 +9,7 @@ type TabGroup = import('../shared/types').TabGroup;
 type ExtensionInfo = import('../shared/types').ExtensionInfo;
 type CompatCapability = import('../shared/types').CompatCapability;
 type RegistryEntry = import('../shared/types').RegistryEntry;
+type ExtensionActionInfo = import('../shared/types').ExtensionActionInfo;
 type PanelMode = import('../shared/types').PanelMode;
 type Settings = import('../shared/types').Settings;
 type CustomFont = import('../shared/types').CustomFont;
