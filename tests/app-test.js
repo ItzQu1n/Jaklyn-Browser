@@ -45,16 +45,35 @@ const registryIndex = {
   ],
 };
 
-const netStub = {
-  fetch: async (url) => {
+// Registry downloads go through Node's https module (see src/main/main.ts).
+const httpsStub = {
+  get: (url, _options, callback) => {
     const target = String(url);
-    if (target.endsWith('index.json')) {
-      return { ok: true, status: 200, text: async () => JSON.stringify(registryIndex) };
-    }
-    if (target.endsWith('fixture.zip')) {
-      return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array(packageBytes).buffer };
-    }
-    return { ok: false, status: 404 };
+    const { EventEmitter } = require('events');
+    const response = new EventEmitter();
+    response.statusCode = 200;
+    response.headers = {};
+    response.resume = () => {};
+    const request = new EventEmitter();
+    request.destroy = (error) => {
+      if (error) request.emit('error', error);
+    };
+    setTimeout(() => {
+      if (target.endsWith('index.json')) {
+        callback(response);
+        response.emit('data', Buffer.from(JSON.stringify(registryIndex)));
+        response.emit('end');
+      } else if (target.endsWith('fixture.zip')) {
+        callback(response);
+        response.emit('data', Buffer.from(packageBytes));
+        response.emit('end');
+      } else {
+        response.statusCode = 404;
+        callback(response);
+        response.emit('end');
+      }
+    }, 0);
+    return request;
   },
 };
 
@@ -69,6 +88,7 @@ const menuStub = {
 };
 
 Module._load = function (request, ...rest) {
+  if (request === 'https') return httpsStub;
   if (request === 'electron') {
     return new Proxy(electron, {
       get(target, prop) {
@@ -78,7 +98,7 @@ Module._load = function (request, ...rest) {
           return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
         }
         if (prop === 'Menu') return menuStub;
-        if (prop === 'net') return netStub;
+
         return target[prop];
       },
     });

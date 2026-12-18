@@ -4,7 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
-  net,
+
   MenuItemConstructorOptions,
   Session,
   session,
@@ -12,6 +12,7 @@ import {
   WebContentsView,
 } from 'electron';
 import * as fs from 'fs';
+import * as https from 'https';
 import * as path from 'path';
 import {
   BOOKMARKS_PANEL_HEIGHT,
@@ -101,26 +102,14 @@ const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
 const REGISTRY_URL =
   'https://raw.githubusercontent.com/ItzQu1n/jaklyn-ext-compat/main/registry/index.json';
 
+
 async function fetchRegistry(): Promise<{
   baseUrl: string;
   entries: ReturnType<typeof parseRegistry>['extensions'];
 }> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error('The extension registry did not respond (network timeout)')),
-      15000,
-    );
-  });
-
-  let response: Awaited<ReturnType<typeof net.fetch>>;
-  try {
-    response = await Promise.race([net.fetch(REGISTRY_URL), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
+  const response = await httpsGet(REGISTRY_URL);
   if (!response.ok) throw new Error(`Could not load the extension registry (${response.status})`);
-  const index = parseRegistry(await response.text());
+  const index = parseRegistry(response.body.toString('utf8'));
   return {
     baseUrl: REGISTRY_URL.slice(0, REGISTRY_URL.lastIndexOf('/') + 1),
     entries: index.extensions,
@@ -137,10 +126,10 @@ async function installRegistryExtension(id: string): Promise<ExtensionInfo | und
   const packageUrl = resolvePackageUrl(entry, baseUrl);
   if (!packageUrl || !entry.sha256) throw new Error('Registry entry is incomplete');
 
-  const response = await net.fetch(packageUrl);
+  const response = await httpsGet(packageUrl);
   if (!response.ok) throw new Error(`Could not download the extension (${response.status})`);
 
-  const data = Buffer.from(await response.arrayBuffer());
+  const data = response.body;
   if (!verifyPackage(data, entry.sha256)) {
     throw new Error('Extension package failed its integrity check');
   }
@@ -392,6 +381,52 @@ async function printActivePage(state: AppWindow): Promise<void> {
   });
   if (result.canceled || !result.filePath) return;
   await fs.promises.writeFile(result.filePath, data);
+}
+
+/**
+ * Plain HTTPS download. Registry traffic deliberately avoids Chromium's network
+ * stack, which can crash while extensions are loaded.
+ */
+function httpsGet(
+  url: string,
+  redirects = 0,
+): Promise<{ ok: boolean; status: number; body: Buffer }> {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) {
+      reject(new Error('Too many redirects'));
+      return;
+    }
+
+    const request = https.get(url, { timeout: 15000 }, (response) => {
+      const status = response.statusCode ?? 0;
+      const location = response.headers.location;
+      if (status >= 300 && status < 400 && location) {
+        response.resume();
+        httpsGet(new URL(location, url).toString(), redirects + 1).then(resolve, reject);
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let size = 0;
+      response.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > 200 * 1024 * 1024) {
+          request.destroy(new Error('Response is too large'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () =>
+        resolve({ ok: status >= 200 && status < 300, status, body: Buffer.concat(chunks) }),
+      );
+      response.on('error', reject);
+    });
+
+    request.on('timeout', () =>
+      request.destroy(new Error('The extension registry did not respond (network timeout)')),
+    );
+    request.on('error', reject);
+  });
 }
 
 function extensionActions(): ExtensionActionInfo[] {
