@@ -50,6 +50,10 @@ export const FIND_PANEL_WIDTH = 360;
 export const MENU_PANEL_HEIGHT = 520;
 export const MENU_PANEL_WIDTH = 300;
 
+/** Size of the extensions panel. */
+export const EXTENSIONS_PANEL_HEIGHT = 460;
+export const EXTENSIONS_PANEL_WIDTH = 460;
+
 /** Size of the settings panel overlaid under the toolbar. */
 export const SETTINGS_PANEL_HEIGHT = 400;
 export const SETTINGS_PANEL_WIDTH = 420;
@@ -62,7 +66,8 @@ export type PanelMode =
   | 'settings'
   | 'bookmarks'
   | 'find'
-  | 'menu';
+  | 'menu'
+  | 'extensions';
 
 /** Result of a find-in-page request. */
 export interface FindResult {
@@ -233,6 +238,11 @@ export interface JaklynApi {
   showTabMenu(tabId: number, x: number, y: number): Promise<void>;
   toggleGroup(groupId: string): Promise<void>;
   renameGroup(groupId: string, name: string): Promise<void>;
+  getExtensions(): Promise<ExtensionInfo[]>;
+  installExtension(source: string): Promise<ExtensionInfo>;
+  pickAndInstallExtension(): Promise<ExtensionInfo | null>;
+  removeExtension(id: string): Promise<void>;
+  setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   getSearchEngines(): Promise<SearchEngine[]>;
@@ -251,6 +261,7 @@ export interface JaklynApi {
   onPanelState(cb: (panel: PanelMode) => void): void;
   onSettings(cb: (settings: Settings) => void): void;
   onBookmarks(cb: (bookmarks: BookmarkEntry[]) => void): void;
+  onExtensions(cb: (extensions: ExtensionInfo[]) => void): void;
   onPrivateMode(cb: (isPrivate: boolean) => void): void;
   onFindResult(cb: (result: FindResult) => void): void;
   onFindFocus(cb: () => void): void;

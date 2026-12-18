@@ -7,6 +7,7 @@ import {
   HistoryEntry,
   InitState,
   JaklynApi,
+  ExtensionInfo,
   PanelMode,
   SearchEngine,
   Settings,
@@ -47,6 +48,14 @@ const api: JaklynApi = {
   showTabMenu: (tabId: number, x: number, y: number) =>
     ipcRenderer.invoke('tab:menu', tabId, x, y) as Promise<void>,
   toggleGroup: (groupId: string) => ipcRenderer.invoke('group:toggle', groupId) as Promise<void>,
+  getExtensions: () => ipcRenderer.invoke('extensions:get') as Promise<ExtensionInfo[]>,
+  installExtension: (source: string) =>
+    ipcRenderer.invoke('extensions:install', source) as Promise<ExtensionInfo>,
+  pickAndInstallExtension: () =>
+    ipcRenderer.invoke('extensions:pick') as Promise<ExtensionInfo | null>,
+  removeExtension: (id: string) => ipcRenderer.invoke('extensions:remove', id) as Promise<void>,
+  setExtensionEnabled: (id: string, enabled: boolean) =>
+    ipcRenderer.invoke('extensions:enable', id, enabled) as Promise<void>,
   renameGroup: (groupId: string, name: string) =>
     ipcRenderer.invoke('group:rename', groupId, name) as Promise<void>,
   getSettings: () => ipcRenderer.invoke('settings:get') as Promise<Settings>,
@@ -82,6 +91,9 @@ const api: JaklynApi = {
   },
   onBookmarks: (cb: (bookmarks: BookmarkEntry[]) => void) => {
     ipcRenderer.on('bookmarks:update', (_event, bookmarks: BookmarkEntry[]) => cb(bookmarks));
+  },
+  onExtensions: (cb: (extensions: ExtensionInfo[]) => void) => {
+    ipcRenderer.on('extensions:update', (_event, extensions: ExtensionInfo[]) => cb(extensions));
   },
   onPrivateMode: (cb: (isPrivate: boolean) => void) => {
     ipcRenderer.on('window:private', (_event, isPrivate: boolean) => cb(isPrivate));

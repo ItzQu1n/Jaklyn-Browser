@@ -218,6 +218,10 @@ async function menuPanelTest() {
   check('menu: find opens find bar', calls.some((c) => c[0] === 'openFind'));
 
   calls.length = 0;
+  clickAction('extensions');
+  check('menu: extensions switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
+
+  calls.length = 0;
   clickAction('toggle-private');
   check('menu: private mode toggle', calls.some((c) => c[0] === 'togglePrivateMode'));
 
@@ -338,6 +342,49 @@ async function bookmarksPanelTest() {
 
   updateCb([entries[1]]);
   check('bookmarks: updates re-render', rows().length === 1);
+}
+
+async function extensionsPanelTest() {
+  const info = {
+    id: 'ext-1',
+    name: 'Test Extension',
+    version: '1.0.0',
+    enabled: true,
+    report: {
+      manifestVersion: 3,
+      name: 'Test Extension',
+      version: '1.0.0',
+      permissions: ['storage'],
+      hostPermissions: [],
+      capabilities: [
+        { name: 'storage', status: 'supported' },
+        { name: 'nativeMessaging', status: 'unsupported', detail: 'not available in Electron' },
+      ],
+    },
+  };
+  const { window, doc, calls } = makeDom('extensions.html', (calls) => ({
+    getExtensions: () => Promise.resolve([info]),
+    setExtensionEnabled: (id, enabled) => { calls.push(['setExtensionEnabled', id, enabled]); return Promise.resolve(); },
+    removeExtension: (id) => { calls.push(['removeExtension', id]); return Promise.resolve(); },
+    pickAndInstallExtension: () => { calls.push(['pickAndInstallExtension']); return Promise.resolve(null); },
+    onExtensions: () => {},
+  }));
+
+  await tick();
+  check('extensions: extension listed', doc.querySelectorAll('.extension').length === 1);
+  check('extensions: name shown', doc.querySelector('.extension .name').textContent === 'Test Extension');
+  check('extensions: compat summary', /1 supported/.test(doc.querySelector('.extension .summary').textContent));
+
+  const toggle = doc.querySelector('.extension input[type="checkbox"]');
+  toggle.checked = false;
+  toggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  check('extensions: toggle disables', calls.some((c) => c[0] === 'setExtensionEnabled' && c[1] === 'ext-1' && c[2] === false));
+
+  doc.querySelector('.extension .remove').click();
+  check('extensions: remove', calls.some((c) => c[0] === 'removeExtension' && c[1] === 'ext-1'));
+
+  doc.getElementById('install').click();
+  check('extensions: install button', calls.some((c) => c[0] === 'pickAndInstallExtension'));
 }
 
 async function settingsPanelTest() {
@@ -585,6 +632,7 @@ function preloadSafetyTest() {
   await findPanelTest();
   await tabGroupsTest();
   await menuPanelTest();
+  await extensionsPanelTest();
   await downloadsPanelTest();
   await historyPanelTest();
   await bookmarksPanelTest();
