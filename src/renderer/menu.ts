@@ -33,4 +33,14 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void api.setOpenPanel('none');
   });
+
+  // Show whether this window is already in private mode.
+  const privateRow = document.querySelector<HTMLButtonElement>('[data-action="toggle-private"]');
+  if (privateRow) {
+    void api.isPrivateMode().then((isPrivate) => {
+      privateRow.classList.toggle('active', isPrivate);
+      const hint = privateRow.querySelector('.hint');
+      if (hint && isPrivate) hint.textContent = 'on';
+    });
+  }
 })();

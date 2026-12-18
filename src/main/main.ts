@@ -60,7 +60,7 @@ interface AppWindow {
   panelMode: PanelMode;
   isPrivate: boolean;
   popupExtensionId: string | null;
-  popupContentHeight: number | null;
+  popupContentSize: { width: number; height: number } | null;
 }
 
 let settings: SettingsStore | null = null;
@@ -166,7 +166,7 @@ function createWindow(): AppWindow {
     panelMode: 'none',
     isPrivate: false,
     popupExtensionId: null,
-    popupContentHeight: null,
+    popupContentSize: null,
   };
   windows.add(state);
 
@@ -322,12 +322,16 @@ function layoutPanel(state: AppWindow): void {
     ? { top: 0, bottom: 0, left: 0, right: 0 }
     : chromeInsets(chromeLayout());
   const target = PANEL_SIZES[state.panelMode === 'none' ? 'downloads' : state.panelMode];
-  const panelWidth = Math.min(target.width, Math.max(0, width - 20));
 
+  let desiredWidth = target.width;
   let desiredHeight = target.height;
-  if (state.panelMode === 'extension-popup' && state.popupContentHeight) {
-    desiredHeight = Math.max(120, Math.min(target.height, state.popupContentHeight));
+  if (state.panelMode === 'extension-popup' && state.popupContentSize) {
+    // Honor the size the extension's popup asks for.
+    desiredWidth = Math.max(240, Math.min(target.width, state.popupContentSize.width));
+    desiredHeight = Math.max(120, Math.min(target.height, state.popupContentSize.height));
   }
+
+  const panelWidth = Math.min(desiredWidth, Math.max(0, width - 20));
   const panelHeight = Math.min(
     desiredHeight,
     Math.max(0, height - insets.top - insets.bottom - 10),
@@ -349,27 +353,34 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
     if (mode === 'extension-popup') {
       const action = extensionActions().find((entry) => entry.id === state.popupExtensionId);
       if (action) {
-        state.popupContentHeight = null;
+        state.popupContentSize = null;
         const contents = state.panelView.webContents;
+
+        const measure = async (): Promise<void> => {
+          if (state.win.isDestroyed() || state.panelMode !== 'extension-popup') return;
+          try {
+            const size = (await contents.executeJavaScript(`({
+              width: document.body ? document.body.scrollWidth : document.documentElement.scrollWidth,
+              height: document.body ? document.body.scrollHeight : document.documentElement.scrollHeight,
+            })`)) as { width: number; height: number } | undefined;
+            if (!size || typeof size.width !== 'number' || typeof size.height !== 'number') return;
+            const previous = state.popupContentSize;
+            state.popupContentSize = {
+              width: Math.max(previous?.width ?? 0, size.width),
+              height: Math.max(previous?.height ?? 0, size.height),
+            };
+            layoutPanel(state);
+          } catch {
+            // The popup navigated away while measuring.
+          }
+        };
+
         void contents
           .loadURL(`chrome-extension://${action.id}/${action.popupPath}`)
-          .then(async () => {
-            try {
-              // Size the panel to the extension's own popup content.
-              const measured = await contents.executeJavaScript(
-                'document.body ? document.body.scrollHeight : document.documentElement.scrollHeight',
-              );
-              if (
-                state.panelMode === 'extension-popup' &&
-                typeof measured === 'number' &&
-                measured > 0
-              ) {
-                state.popupContentHeight = measured;
-                layoutPanel(state);
-              }
-            } catch {
-              // The popup navigated away while measuring.
-            }
+          .then(() => {
+            void measure();
+            // Popups often render late; measure again once they settled.
+            setTimeout(() => void measure(), 800);
           })
           .catch(() => {});
       }
