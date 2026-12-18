@@ -238,10 +238,21 @@ els.addressForm.addEventListener('submit', (event) => {
   els.address.blur();
 });
 
+let lastPreconnect = 0;
+function preconnectSearch(): void {
+  const now = Date.now();
+  if (now - lastPreconnect < 30000) return;
+  lastPreconnect = now;
+  void api.preconnectSearch();
+}
+
 els.address.addEventListener('focus', () => {
   addressFocused = true;
   els.address.select();
+  preconnectSearch();
 });
+
+els.address.addEventListener('input', preconnectSearch);
 
 els.address.addEventListener('blur', () => {
   addressFocused = false;

@@ -69,7 +69,9 @@ async function chromeTest() {
   click('menu-btn');
   click('bookmark-btn');
   const input = doc.getElementById('address');
+  input.dispatchEvent(new window.Event('focus', { bubbles: true }));
   input.value = 'example.com';
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
   doc.getElementById('address-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F11', bubbles: true }));
   for (const key of ['f', 'p', '=', '-', '0']) {
@@ -93,6 +95,7 @@ async function chromeTest() {
   check('chrome: Ctrl+Shift+N toggles private mode', called('togglePrivateMode'));
   check('chrome: right-click opens tab menu', calls.some((c) => c[0] === 'showTabMenu' && c[1] === 1));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
+  check('chrome: address focus preconnects search', called('preconnectSearch'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
   check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
 

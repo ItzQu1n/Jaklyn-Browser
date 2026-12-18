@@ -396,6 +396,10 @@ async function main() {
   check('extension installs via IPC', installed === 'Simple Test Extension', String(installed));
   const listed = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l.length)');
   check('extension listed', listed === 1, String(listed));
+  const preconnect = await chrome.executeJavaScript(
+    'window.jaklyn.preconnectSearch().then(() => "ok").catch((e) => "error " + e.message)',
+  );
+  check('preconnect works with extensions loaded', preconnect === 'ok', preconnect);
 
   await chrome.executeJavaScript("window.jaklyn.setOpenPanel('extensions')");
   await sleep(1200);
