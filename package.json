@@ -17,8 +17,7 @@
     "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
     "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
     "test": "npm run build && node tests/renderer-test.js",
-    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless",
-    "test:extensions": "npm run build && node --test tests/extensions-test.js"
+    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
@@ -53,6 +52,7 @@
     }
   },
   "dependencies": {
-    "adm-zip": "^0.6.1"
+    "adm-zip": "^0.6.1",
+    "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat"
   }
 }

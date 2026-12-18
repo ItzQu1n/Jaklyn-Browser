@@ -37,7 +37,7 @@ import {
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
 import { DownloadManager } from './downloads';
-import { ExtensionManager } from './extensions/manager';
+import { ExtensionManager } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
