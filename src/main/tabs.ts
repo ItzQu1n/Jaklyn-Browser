@@ -1,4 +1,10 @@
-import { BrowserWindow, Session, WebContents, WebContentsView } from 'electron';
+import {
+  BrowserWindow,
+  ContextMenuParams,
+  Session,
+  WebContents,
+  WebContentsView,
+} from 'electron';
 import {
   chromeInsets,
   ChromeLayout,
@@ -43,6 +49,8 @@ export interface TabManagerOptions {
   onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
   /** Per-site zoom persistence. */
   zoomStore?: { get(url: string): number; set(url: string, level: number): number };
+  /** Called for right-clicks inside a page. */
+  onContextMenu?: (params: ContextMenuParams, wc: WebContents) => void;
 }
 
 interface Tab {
@@ -460,6 +468,8 @@ export class TabManager {
       this.opts.onVisit?.(url, '');
       this.emit();
     });
+
+    wc.on('context-menu', (_event, params) => this.opts.onContextMenu?.(params, wc));
 
     wc.on('found-in-page', (_event, result) => {
       this.opts.onFoundInPage?.({

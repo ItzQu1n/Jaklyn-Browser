@@ -170,6 +170,16 @@ async function main() {
     (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
   );
 
+  // Right-click inside a page opens the standard context menu.
+  lastMenuTemplate = null;
+  activeTabView.webContents.sendInputEvent({ type: 'mouseDown', x: 150, y: 120, button: 'right', clickCount: 1 });
+  activeTabView.webContents.sendInputEvent({ type: 'mouseUp', x: 150, y: 120, button: 'right', clickCount: 1 });
+  await sleep(600);
+  const pageMenuLabels = Array.isArray(lastMenuTemplate)
+    ? lastMenuTemplate.map((item) => item.label).filter(Boolean)
+    : [];
+  check('page context menu built', pageMenuLabels.includes('Reload'), pageMenuLabels.join(','));
+
   // Tab context menu (native menu stubbed in the harness).
   await chrome.executeJavaScript(
     'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 30 }))',
