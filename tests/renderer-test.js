@@ -369,13 +369,19 @@ async function extensionsPanelTest() {
     pickAndInstallExtension: () => { calls.push(['pickAndInstallExtension']); return Promise.resolve(null); },
     getFilePath: (file) => '/fake/' + file.name,
     installExtension: (source) => { calls.push(['installExtension', source]); return Promise.resolve(info); },
+    getExtensionRegistry: () => Promise.resolve([
+      { id: 'always-dark', name: 'Always Dark', version: '1.0.0', description: 'Dark everywhere', source: 'native', license: 'MIT', package: 'packages/always-dark.zip', sha256: 'a'.repeat(64) },
+      { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', homepage: 'https://example.com' },
+    ]),
+    installRegistryExtension: (id) => { calls.push(['installRegistryExtension', id]); return Promise.resolve(info); },
+    openRegistryExtension: (id) => { calls.push(['openRegistryExtension', id]); return Promise.resolve(); },
     onExtensions: () => {},
   }));
 
   await tick();
-  check('extensions: extension listed', doc.querySelectorAll('.extension').length === 1);
-  check('extensions: name shown', doc.querySelector('.extension .name').textContent === 'Test Extension');
-  check('extensions: compat summary', /1 supported/.test(doc.querySelector('.extension .summary').textContent));
+  check('extensions: extension listed', doc.querySelectorAll('#list .extension').length === 1);
+  check('extensions: name shown', doc.querySelector('#list .extension .name').textContent === 'Test Extension');
+  check('extensions: compat summary', /1 supported/.test(doc.querySelector('#list .extension .summary').textContent));
 
   const toggle = doc.querySelector('.extension input[type="checkbox"]');
   toggle.checked = false;
@@ -387,6 +393,18 @@ async function extensionsPanelTest() {
 
   doc.getElementById('install').click();
   check('extensions: install button', calls.some((c) => c[0] === 'pickAndInstallExtension'));
+
+  const registryRows = () => [...doc.querySelectorAll('#available .extension')];
+  const registryRow = (name) => registryRows().find((row) => row.querySelector('.name').textContent === name);
+  check('extensions: registry listed', registryRows().length === 2);
+  check('extensions: native tag', registryRow('Always Dark').querySelector('.tag').textContent === 'native');
+  check('extensions: external tag', registryRow('Dark Reader').querySelector('.tag').textContent === 'external');
+
+  registryRow('Always Dark').querySelector('.action').click();
+  check('extensions: registry install', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'always-dark'));
+
+  registryRow('Dark Reader').querySelector('.action').click();
+  check('extensions: external entry opens page', calls.some((c) => c[0] === 'openRegistryExtension' && c[1] === 'dark-reader'));
 
   const drop = new window.Event('drop', { bubbles: true, cancelable: true });
   const droppedFile = new window.File(['x'], 'ext.zip');
