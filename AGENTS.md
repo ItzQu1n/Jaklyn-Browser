@@ -16,6 +16,7 @@ Jaklyn Browser: a minimal tabbed Electron browser in TypeScript.
 - Appearance settings (top bar/accent colors, font, uploaded font file) and the search engine choice are persisted by `src/main/settings.ts` to `settings.json` + the `fonts/` folder in userData. Accent changes are broadcast to all renderers and the start page is reloaded with the new accent/search query.
 - Renderer scripts must stay plain scripts (no imports/exports), or they compile to CommonJS and crash in the browser context; shared types live in `src/renderer/env.d.ts`.
 - Preloads (`preload.ts` for the chrome/panels, `media-overlay.ts` for tab pages) run sandboxed: they may only `require('electron')` (and a few builtins). Never import project modules there at runtime (type-only imports are fine); expose data via IPC instead.
+- Extension support comes from the `jaklyn-ext-compat` package (`github:ItzQu1n/jaklyn-ext-compat`); do not re-add a local copy under `src/main/extensions/`.
 - Renderer assets are copied into `dist/` by `scripts/copy-assets.js`; add new static files there too.
 
 ## Release
