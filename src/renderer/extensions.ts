@@ -191,12 +191,13 @@
 
   els.install.addEventListener('click', () => runInstall(api.pickAndInstallExtension()));
 
-  els.dropzone.addEventListener('dragover', (event) => {
+  // Accept drops anywhere on the panel, not just the dashed area.
+  document.addEventListener('dragover', (event) => {
     event.preventDefault();
     els.dropzone.classList.add('dragging');
   });
-  els.dropzone.addEventListener('dragleave', () => els.dropzone.classList.remove('dragging'));
-  els.dropzone.addEventListener('drop', (event) => {
+  document.addEventListener('dragleave', () => els.dropzone.classList.remove('dragging'));
+  document.addEventListener('drop', (event) => {
     event.preventDefault();
     els.dropzone.classList.remove('dragging');
     const file = event.dataTransfer?.files?.[0];
