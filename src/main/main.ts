@@ -642,13 +642,23 @@ function registerIpc(): void {
   ipcMain.handle('extensions:install', (_event, source: string) =>
     extensionManager?.install(source),
   );
-  ipcMain.handle('extensions:pick', async (event) => {
+  ipcMain.handle('extensions:pick-file', async (event) => {
     const state = windowFor(event.sender);
     if (!state) return null;
     const picked = await dialog.showOpenDialog(state.win, {
-      title: 'Select an extension folder, .zip or .crx',
-      properties: ['openFile', 'openDirectory'],
+      title: 'Select an extension .zip or .crx',
+      properties: ['openFile'],
       filters: [{ name: 'Extensions', extensions: ['zip', 'crx'] }],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    return extensionManager?.install(picked.filePaths[0]);
+  });
+  ipcMain.handle('extensions:pick-folder', async (event) => {
+    const state = windowFor(event.sender);
+    if (!state) return null;
+    const picked = await dialog.showOpenDialog(state.win, {
+      title: 'Select an extension folder',
+      properties: ['openDirectory'],
     });
     if (picked.canceled || !picked.filePaths[0]) return null;
     return extensionManager?.install(picked.filePaths[0]);

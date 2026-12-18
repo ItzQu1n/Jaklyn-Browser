@@ -53,8 +53,10 @@ const api: JaklynApi = {
   getExtensions: () => ipcRenderer.invoke('extensions:get') as Promise<ExtensionInfo[]>,
   installExtension: (source: string) =>
     ipcRenderer.invoke('extensions:install', source) as Promise<ExtensionInfo>,
-  pickAndInstallExtension: () =>
-    ipcRenderer.invoke('extensions:pick') as Promise<ExtensionInfo | null>,
+  pickExtensionFile: () =>
+    ipcRenderer.invoke('extensions:pick-file') as Promise<ExtensionInfo | null>,
+  pickExtensionFolder: () =>
+    ipcRenderer.invoke('extensions:pick-folder') as Promise<ExtensionInfo | null>,
   removeExtension: (id: string) => ipcRenderer.invoke('extensions:remove', id) as Promise<void>,
   setExtensionEnabled: (id: string, enabled: boolean) =>
     ipcRenderer.invoke('extensions:enable', id, enabled) as Promise<void>,

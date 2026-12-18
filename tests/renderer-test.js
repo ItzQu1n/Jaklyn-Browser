@@ -376,7 +376,8 @@ async function extensionsPanelTest() {
     getExtensions: () => Promise.resolve([info]),
     setExtensionEnabled: (id, enabled) => { calls.push(['setExtensionEnabled', id, enabled]); return Promise.resolve(); },
     removeExtension: (id) => { calls.push(['removeExtension', id]); return Promise.resolve(); },
-    pickAndInstallExtension: () => { calls.push(['pickAndInstallExtension']); return Promise.resolve(null); },
+    pickExtensionFile: () => { calls.push(['pickExtensionFile']); return Promise.resolve(null); },
+    pickExtensionFolder: () => { calls.push(['pickExtensionFolder']); return Promise.resolve(null); },
     getFilePath: (file) => '/fake/' + file.name,
     installExtension: (source) => { calls.push(['installExtension', source]); return Promise.resolve(info); },
     getExtensionRegistry: () => Promise.resolve([
@@ -401,8 +402,10 @@ async function extensionsPanelTest() {
   doc.querySelector('.extension .remove').click();
   check('extensions: remove', calls.some((c) => c[0] === 'removeExtension' && c[1] === 'ext-1'));
 
-  doc.getElementById('install').click();
-  check('extensions: install button', calls.some((c) => c[0] === 'pickAndInstallExtension'));
+  doc.getElementById('install-file').click();
+  check('extensions: load file button', calls.some((c) => c[0] === 'pickExtensionFile'));
+  doc.getElementById('install-folder').click();
+  check('extensions: load folder button', calls.some((c) => c[0] === 'pickExtensionFolder'));
 
   const registryRows = () => [...doc.querySelectorAll('#available .extension')];
   const registryRow = (name) => registryRows().find((row) => row.querySelector('.name').textContent === name);

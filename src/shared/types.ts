@@ -235,7 +235,8 @@ export interface JaklynApi {
   renameGroup(groupId: string, name: string): Promise<void>;
   getExtensions(): Promise<ExtensionInfo[]>;
   installExtension(source: string): Promise<ExtensionInfo>;
-  pickAndInstallExtension(): Promise<ExtensionInfo | null>;
+  pickExtensionFile(): Promise<ExtensionInfo | null>;
+  pickExtensionFolder(): Promise<ExtensionInfo | null>;
   removeExtension(id: string): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
   getExtensionActions(): Promise<ExtensionActionInfo[]>;

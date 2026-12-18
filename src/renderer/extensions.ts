@@ -8,7 +8,8 @@
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
   const els = {
-    install: $<HTMLButtonElement>('install'),
+    installFile: $<HTMLButtonElement>('install-file'),
+    installFolder: $<HTMLButtonElement>('install-folder'),
     list: $<HTMLDivElement>('list'),
     error: $<HTMLDivElement>('error'),
     dropzone: $<HTMLDivElement>('dropzone'),
@@ -189,7 +190,8 @@
     renderRegistry();
   }
 
-  els.install.addEventListener('click', () => runInstall(api.pickAndInstallExtension()));
+  els.installFile.addEventListener('click', () => runInstall(api.pickExtensionFile()));
+  els.installFolder.addEventListener('click', () => runInstall(api.pickExtensionFolder()));
 
   // Accept drops anywhere on the panel, not just the dashed area.
   document.addEventListener('dragover', (event) => {
