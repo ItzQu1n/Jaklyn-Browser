@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -41,6 +42,7 @@ import {
   searchEngineById,
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
+import { buildPageContextMenu } from './context-menu';
 import { DownloadManager } from './downloads';
 import {
   ExtensionManager,
@@ -194,6 +196,26 @@ function createWindow(): AppWindow {
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
     zoomStore: zoomStore ?? undefined,
+    onContextMenu: (params, wc) => {
+      const template = buildPageContextMenu(params, {
+        openLink: (url) => state.tabs.newTab(url),
+        back: () => state.tabs.back(),
+        forward: () => state.tabs.forward(),
+        reload: () => state.tabs.reload(),
+        popOutMedia: () => state.tabs.popOutMedia(),
+        inspect: (x, y) => wc.inspectElement(x, y),
+        replaceMisspelling: (word) => wc.replaceMisspelling(word),
+        addToDictionary: (word) => wc.session.addWordToSpellCheckerDictionary(word),
+        copyText: (text) => clipboard.writeText(text),
+      });
+      if (template.length === 0) return;
+      const insets = win.isFullScreen() ? { top: 0, left: 0 } : chromeInsets(chromeLayout());
+      Menu.buildFromTemplate(template).popup({
+        window: win,
+        x: insets.left + params.x,
+        y: insets.top + params.y,
+      });
+    },
     onFind: () => openFind(state),
     onPrint: () => void printActivePage(state),
     onDownloads: () => setOpenPanel(state, 'downloads'),
@@ -795,6 +817,12 @@ app.whenReady().then(() => {
   normalDownloads.init(session.defaultSession);
 
   privateSession = session.fromPartition('jaklyn-private');
+  try {
+    session.defaultSession.setSpellCheckerLanguages(['en-US']);
+    privateSession.setSpellCheckerLanguages(['en-US']);
+  } catch {
+    // Spellcheck is unavailable in this environment.
+  }
   privateDownloads = new DownloadManager((entries) => broadcastDownloads(entries, true));
   privateDownloads.init(privateSession);
 

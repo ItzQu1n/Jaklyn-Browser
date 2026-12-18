@@ -16,8 +16,9 @@
     "dist": "npm run build && electron-builder --linux AppImage",
     "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
     "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
-    "test": "npm run build && node tests/renderer-test.js",
-    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless"
+    "test": "npm run build && node tests/renderer-test.js && node --test tests/main-test.js",
+    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless",
+    "test:main": "npm run build && node --test tests/main-test.js"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
