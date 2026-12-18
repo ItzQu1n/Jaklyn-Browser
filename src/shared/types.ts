@@ -187,6 +187,15 @@ export interface CompatReport {
   capabilities: CompatCapability[];
 }
 
+/** An installed extension as shown in the browser UI. */
+export interface ExtensionInfo {
+  id: string;
+  name: string;
+  version: string;
+  enabled: boolean;
+  report: CompatReport;
+}
+
 export interface InitState extends TabListState {
   downloads: DownloadState[];
   bookmarks: BookmarkEntry[];

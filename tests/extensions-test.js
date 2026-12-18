@@ -186,3 +186,79 @@ test('reports unknown permissions as unsupported with a note', () => {
   assert.equal(unknown.status, 'unsupported');
   assert.match(unknown.detail, /may still work/);
 });
+
+/* ---------------- Task 4: manager ---------------- */
+
+function managerHarness(loadImpl) {
+  const { ExtensionManager } = require('../dist/main/extensions/manager.js');
+  const base = scratch('manager');
+  fs.rmSync(base, { recursive: true, force: true });
+  const loaded = [];
+  const manager = new ExtensionManager({
+    extensionsDir: path.join(base, 'extensions'),
+    stateFile: path.join(base, 'extensions.json'),
+    load: loadImpl ?? (async (dir) => { loaded.push(dir); return 'ext-1'; }),
+    unload: (id) => loaded.splice(loaded.indexOf(id), 1),
+  });
+  return { manager, loaded, base };
+}
+
+test('installs an extension and records it', async () => {
+  const { manager } = managerHarness();
+  const info = await manager.install(fixture('simple-mv3'));
+  assert.equal(info.name, 'Simple Test Extension');
+  assert.equal(info.enabled, true);
+  assert.equal(manager.list().length, 1);
+});
+
+test('restores enabled extensions from disk', async () => {
+  const { manager, base } = managerHarness();
+  await manager.install(fixture('simple-mv3'));
+
+  const { ExtensionManager } = require('../dist/main/extensions/manager.js');
+  const loaded = [];
+  const second = new ExtensionManager({
+    extensionsDir: path.join(base, 'extensions'),
+    stateFile: path.join(base, 'extensions.json'),
+    load: async (dir) => { loaded.push(dir); return 'ext-1'; },
+    unload: () => {},
+  });
+  second.restore();
+  assert.equal(loaded.length, 1);
+  assert.equal(second.list().length, 1);
+});
+
+test('disables and re-enables an extension', async () => {
+  const { manager, loaded } = managerHarness();
+  await manager.install(fixture('simple-mv3'));
+  manager.setEnabled('ext-1', false);
+  assert.equal(manager.list()[0].enabled, false);
+  assert.equal(loaded.length, 0);
+  manager.setEnabled('ext-1', true);
+  assert.equal(manager.list()[0].enabled, true);
+});
+
+test('removes files and record', async () => {
+  const { manager, base } = managerHarness();
+  const info = await manager.install(fixture('simple-mv3'));
+  manager.remove(info.id);
+  assert.equal(manager.list().length, 0);
+  assert.equal(fs.readdirSync(path.join(base, 'extensions')).length, 0);
+});
+
+test('reinstalling replaces instead of duplicating', async () => {
+  const { manager } = managerHarness();
+  await manager.install(fixture('simple-mv3'));
+  await manager.install(fixture('simple-mv3'));
+  assert.equal(manager.list().length, 1);
+});
+
+test('failed load cleans up', async () => {
+  const { manager, base } = managerHarness(async () => {
+    throw new Error('boom');
+  });
+  await assert.rejects(() => manager.install(fixture('simple-mv3')));
+  assert.equal(manager.list().length, 0);
+  const dirs = fs.existsSync(path.join(base, 'extensions')) ? fs.readdirSync(path.join(base, 'extensions')) : [];
+  assert.equal(dirs.length, 0);
+});
