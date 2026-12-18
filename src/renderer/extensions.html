@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Extensions</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --accent: #7cc4ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: #26282f;
+        color: #e8e9ee;
+        font: 13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+        overflow: hidden;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 14px;
+        border-bottom: 1px solid #33363f;
+        font-weight: 600;
+      }
+      header button {
+        font: inherit;
+        color: var(--accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      header button:hover {
+        text-decoration: underline;
+      }
+      #error {
+        margin: 10px 12px 0;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: rgba(255, 122, 122, 0.14);
+        color: #ff9d9d;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      #error.hidden {
+        display: none;
+      }
+      .dropzone {
+        margin: 10px 12px;
+        padding: 14px;
+        border: 1px dashed #4a4f5c;
+        border-radius: 8px;
+        color: #9aa0b0;
+        text-align: center;
+        font-size: 12px;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .dropzone.dragging {
+        border-color: var(--accent);
+        background: rgba(124, 196, 255, 0.08);
+        color: #e8e9ee;
+      }
+      #list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0 6px 6px;
+      }
+      .empty {
+        padding: 24px 10px;
+        color: #9aa0b0;
+        text-align: center;
+        line-height: 1.5;
+      }
+      .extension {
+        padding: 10px;
+        border-radius: 8px;
+      }
+      .extension:hover {
+        background: #31343d;
+      }
+      .extension .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .extension .name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: 600;
+      }
+      .extension .version {
+        color: #9aa0b0;
+        font-size: 11px;
+      }
+      .extension input[type='checkbox'] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .extension .remove {
+        width: 24px;
+        height: 24px;
+        border: none;
+        border-radius: 6px;
+        background: none;
+        color: #9aa0b0;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      .extension .remove:hover {
+        background: #3a3e4a;
+        color: #ff7a7a;
+      }
+      .extension .summary {
+        margin: 4px 0 0 23px;
+        color: #9aa0b0;
+        font-size: 11px;
+      }
+      .extension details {
+        margin: 6px 0 0 23px;
+      }
+      .extension summary {
+        color: #9aa0b0;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .extension ul {
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 12px;
+      }
+      .extension li {
+        display: flex;
+        gap: 8px;
+        padding: 3px 0;
+        line-height: 1.4;
+      }
+      .dot {
+        flex: 0 0 8px;
+        width: 8px;
+        height: 8px;
+        margin-top: 5px;
+        border-radius: 50%;
+      }
+      .dot.supported {
+        background: #67d29a;
+      }
+      .dot.partial {
+        background: #ffd180;
+      }
+      .dot.unsupported {
+        background: #ff7a7a;
+      }
+      .cap-name {
+        font-weight: 500;
+      }
+      .cap-detail {
+        color: #9aa0b0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>Extensions</span>
+      <button id="install">Load extension…</button>
+    </header>
+    <div id="error" class="hidden"></div>
+    <div class="dropzone" id="dropzone">Drop a .zip, .crx or extension folder here</div>
+    <div id="list">
+      <div class="empty">No extensions installed.<br />Use “Load extension…” or drop an archive above.</div>
+    </div>
+    <script src="extensions.js"></script>
+  </body>
+</html>

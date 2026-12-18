@@ -1,5 +1,6 @@
 // Runs the real Jaklyn main process headlessly (offscreen rendering) and drives the UI.
 // Requires a display-less Linux box; run with: npm run test:app
+const path = require('path');
 const electron = require('electron');
 const { app } = electron;
 
@@ -331,6 +332,37 @@ async function main() {
     check('bookmarks panel lists bookmarked page', urls.includes('example.com'), urls);
   }
   await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
+
+  // Extensions: install the fixture through the real IPC, see it, remove it.
+  const fixtureDir = path.join(__dirname, 'fixtures', 'extensions', 'simple-mv3');
+  const installed = await chrome.executeJavaScript(
+    `window.jaklyn.installExtension(${JSON.stringify(fixtureDir)}).then((e) => e.name)`,
+  );
+  check('extension installs via IPC', installed === 'Simple Test Extension', String(installed));
+  const listed = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l.length)');
+  check('extension listed', listed === 1, String(listed));
+
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('extensions')");
+  await sleep(1200);
+  const extensionsView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('extensions.html'),
+  );
+  check('extensions panel opened', !!extensionsView);
+  if (extensionsView) {
+    const names = await waitFor(
+      async () =>
+        (await extensionsView.webContents.executeJavaScript(
+          '[...document.querySelectorAll(".extension .name")].map((e) => e.textContent).join(",")',
+        )) || false,
+    );
+    check('extensions panel lists extension', !!names);
+  }
+
+  const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
+  await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);
+  await sleep(500);
+  const afterRemove = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l.length)');
+  check('extension removed', afterRemove === 0, String(afterRemove));
 
   // Private mode: same window switches session on and off.
   check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());

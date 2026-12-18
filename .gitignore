@@ -6,3 +6,5 @@ dist/
 release/*
 !release/*.AppImage
 !release/*.exe
+
+.superpowers/

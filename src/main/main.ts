@@ -19,6 +19,9 @@ import {
   ChromeLayout,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
+  EXTENSIONS_PANEL_HEIGHT,
+  EXTENSIONS_PANEL_WIDTH,
+  ExtensionInfo,
   FIND_PANEL_HEIGHT,
   FIND_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
@@ -34,6 +37,7 @@ import {
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
 import { DownloadManager } from './downloads';
+import { ExtensionManager } from './extensions/manager';
 import { HistoryStore } from './history';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
@@ -53,6 +57,7 @@ let bookmarks: BookmarkStore | null = null;
 let normalDownloads: DownloadManager | null = null;
 let privateDownloads: DownloadManager | null = null;
 let privateSession: Session | null = null;
+let extensionManager: ExtensionManager | null = null;
 let zoomStore: ZoomStore | null = null;
 let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
@@ -66,6 +71,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   bookmarks: 'bookmarks.html',
   find: 'find.html',
   menu: 'menu.html',
+  extensions: 'extensions.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -75,6 +81,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   bookmarks: { width: BOOKMARKS_PANEL_WIDTH, height: BOOKMARKS_PANEL_HEIGHT },
   find: { width: FIND_PANEL_WIDTH, height: FIND_PANEL_HEIGHT },
   menu: { width: MENU_PANEL_WIDTH, height: MENU_PANEL_HEIGHT },
+  extensions: { width: EXTENSIONS_PANEL_WIDTH, height: EXTENSIONS_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -343,6 +350,13 @@ function broadcastSettings(): void {
   }
 }
 
+function broadcastExtensions(extensions: ExtensionInfo[]): void {
+  for (const state of windows) {
+    state.win.webContents.send('extensions:update', extensions);
+    state.panelView.webContents.send('extensions:update', extensions);
+  }
+}
+
 function broadcastBookmarks(): void {
   const entries = bookmarks?.list() ?? [];
   for (const state of windows) {
@@ -445,6 +459,25 @@ function registerIpc(): void {
     return entries;
   });
 
+  ipcMain.handle('extensions:get', () => extensionManager?.list() ?? []);
+  ipcMain.handle('extensions:install', (_event, source: string) =>
+    extensionManager?.install(source),
+  );
+  ipcMain.handle('extensions:pick', async (event) => {
+    const state = windowFor(event.sender);
+    if (!state) return null;
+    const picked = await dialog.showOpenDialog(state.win, {
+      title: 'Select an extension folder',
+      properties: ['openDirectory'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    return extensionManager?.install(picked.filePaths[0]);
+  });
+  ipcMain.handle('extensions:remove', (_event, id: string) => extensionManager?.remove(id));
+  ipcMain.handle('extensions:enable', (_event, id: string, enabled: boolean) =>
+    extensionManager?.setEnabled(id, enabled),
+  );
+
   ipcMain.handle('settings:get', () => settings?.get());
   ipcMain.handle('search-engines:get', () => SEARCH_ENGINES);
   ipcMain.handle('settings:update', (_event, patch: Partial<Settings>) => {
@@ -510,6 +543,15 @@ app.whenReady().then(() => {
   privateSession = session.fromPartition('jaklyn-private');
   privateDownloads = new DownloadManager((entries) => broadcastDownloads(entries, true));
   privateDownloads.init(privateSession);
+
+  extensionManager = new ExtensionManager({
+    extensionsDir: path.join(app.getPath('userData'), 'extensions'),
+    stateFile: path.join(app.getPath('userData'), 'extensions.json'),
+    load: async (dir) => (await session.defaultSession.loadExtension(dir)).id,
+    unload: (id) => session.defaultSession.removeExtension(id),
+    onChange: (extensions) => broadcastExtensions(extensions),
+  });
+  extensionManager.restore();
 
   registerIpc();
   createWindow();

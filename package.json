@@ -17,9 +17,11 @@
     "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
     "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
     "test": "npm run build && node tests/renderer-test.js",
-    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless"
+    "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless",
+    "test:extensions": "npm run build && node --test tests/extensions-test.js"
   },
   "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
     "@types/node": "^22.10.2",
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
@@ -49,5 +51,8 @@
     "appImage": {
       "artifactName": "Jaklyn-Browser-${version}-${arch}.AppImage"
     }
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1"
   }
 }
