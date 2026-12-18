@@ -252,6 +252,22 @@ body.tabs-left .group-pill {
   border-radius: 8px;
 }
 
+#ext-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.ext-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ext-btn img {
+  width: 18px;
+  height: 18px;
+}
+
 #private-badge {
   display: none;
   align-items: center;
@@ -317,6 +333,22 @@ body.tabs-left .group-pill {
   width: 100%;
   max-width: none;
   border-radius: 8px;
+}
+
+#ext-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.ext-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ext-btn img {
+  width: 18px;
+  height: 18px;
 }
 
 #private-badge {
@@ -410,6 +442,22 @@ body.tabs-left .group-pill {
   width: 100%;
   max-width: none;
   border-radius: 8px;
+}
+
+#ext-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.ext-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ext-btn img {
+  width: 18px;
+  height: 18px;
 }
 
 #private-badge {

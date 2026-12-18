@@ -408,6 +408,41 @@ async function main() {
   );
   check('registry rejects a bad hash', badResult === 'rejected', badResult);
 
+  // Extension action popup, hosted in the overlay panel.
+  const popupFixture = path.join(__dirname, 'fixtures', 'extensions', 'popup-ext');
+  const popupName = await chrome.executeJavaScript(
+    `window.jaklyn.installExtension(${JSON.stringify(popupFixture)}).then((e) => e.name)`,
+  );
+  check('popup extension installs', popupName === 'Popup Extension', String(popupName));
+
+  const actions = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensionActions().then((l) => l.map((a) => a.name + ":" + a.popupPath).join(","))',
+  );
+  check('extension actions listed', actions.includes('Popup Extension:popup.html'), actions);
+
+  const popupExtId = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensions().then((l) => l.find((e) => e.name === "Popup Extension").id)',
+  );
+  await chrome.executeJavaScript(`window.jaklyn.openExtensionPopup(${JSON.stringify(popupExtId)})`);
+  await sleep(2000);
+  const popupView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().startsWith('chrome-extension://'),
+  );
+  check(
+    'extension popup opened in panel',
+    !!popupView && popupView.webContents.getURL().endsWith('/popup.html'),
+    popupView ? popupView.webContents.getURL() : 'none',
+  );
+  if (popupView) {
+    const popupTitle = await popupView.webContents.executeJavaScript(
+      'document.getElementById("title")?.textContent',
+    );
+    check('extension popup rendered', popupTitle === 'Popup works', String(popupTitle));
+  }
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('none')");
+  await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(popupExtId)})`);
+  await sleep(300);
+
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);
   await sleep(500);

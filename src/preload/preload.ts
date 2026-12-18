@@ -7,6 +7,7 @@ import {
   HistoryEntry,
   InitState,
   JaklynApi,
+  ExtensionActionInfo,
   ExtensionInfo,
   PanelMode,
   RegistryEntry,
@@ -57,6 +58,10 @@ const api: JaklynApi = {
   removeExtension: (id: string) => ipcRenderer.invoke('extensions:remove', id) as Promise<void>,
   setExtensionEnabled: (id: string, enabled: boolean) =>
     ipcRenderer.invoke('extensions:enable', id, enabled) as Promise<void>,
+  getExtensionActions: () =>
+    ipcRenderer.invoke('extensions:actions') as Promise<ExtensionActionInfo[]>,
+  openExtensionPopup: (id: string) =>
+    ipcRenderer.invoke('extensions:popup', id) as Promise<void>,
   getExtensionRegistry: () =>
     ipcRenderer.invoke('extensions:registry') as Promise<RegistryEntry[]>,
   installRegistryExtension: (id: string) =>

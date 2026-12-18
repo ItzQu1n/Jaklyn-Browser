@@ -22,6 +22,9 @@ import {
   DOWNLOADS_PANEL_WIDTH,
   EXTENSIONS_PANEL_HEIGHT,
   EXTENSIONS_PANEL_WIDTH,
+  EXTENSION_POPUP_HEIGHT,
+  EXTENSION_POPUP_WIDTH,
+  ExtensionActionInfo,
   ExtensionInfo,
   FIND_PANEL_HEIGHT,
   FIND_PANEL_WIDTH,
@@ -55,6 +58,7 @@ interface AppWindow {
   panelView: WebContentsView;
   panelMode: PanelMode;
   isPrivate: boolean;
+  popupExtensionId: string | null;
 }
 
 let settings: SettingsStore | null = null;
@@ -78,6 +82,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   find: 'find.html',
   menu: 'menu.html',
   extensions: 'extensions.html',
+  'extension-popup': 'extensions.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -88,6 +93,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   find: { width: FIND_PANEL_WIDTH, height: FIND_PANEL_HEIGHT },
   menu: { width: MENU_PANEL_WIDTH, height: MENU_PANEL_HEIGHT },
   extensions: { width: EXTENSIONS_PANEL_WIDTH, height: EXTENSIONS_PANEL_HEIGHT },
+  'extension-popup': { width: EXTENSION_POPUP_WIDTH, height: EXTENSION_POPUP_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -156,6 +162,7 @@ function createWindow(): AppWindow {
     panelView: undefined as unknown as WebContentsView,
     panelMode: 'none',
     isPrivate: false,
+    popupExtensionId: null,
   };
   windows.add(state);
 
@@ -202,6 +209,16 @@ function createWindow(): AppWindow {
   win.contentView.addChildView(state.panelView);
   state.panelView.setBackgroundColor('#26282f');
   state.panelView.setVisible(false);
+  state.panelView.webContents.setWindowOpenHandler(({ url }) => {
+    state.tabs.newTab(url);
+    return { action: 'deny' };
+  });
+  state.panelView.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      setOpenPanel(state, 'none');
+    }
+  });
   void state.panelView.webContents.loadFile(path.join(__dirname, '../renderer/downloads.html'));
 
   const relayout = (): void => {
@@ -320,9 +337,18 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
   if (previous === 'find' && mode !== 'find') state.tabs.stopFind();
 
   if (mode !== 'none' && mode !== previous) {
-    void state.panelView.webContents.loadFile(
-      path.join(__dirname, '../renderer', PANEL_PAGES[mode]),
-    );
+    if (mode === 'extension-popup') {
+      const action = extensionActions().find((entry) => entry.id === state.popupExtensionId);
+      if (action) {
+        void state.panelView.webContents.loadURL(
+          `chrome-extension://${action.id}/${action.popupPath}`,
+        );
+      }
+    } else {
+      void state.panelView.webContents.loadFile(
+        path.join(__dirname, '../renderer', PANEL_PAGES[mode]),
+      );
+    }
   }
 
   layoutPanel(state);
@@ -353,6 +379,62 @@ async function printActivePage(state: AppWindow): Promise<void> {
   });
   if (result.canceled || !result.filePath) return;
   await fs.promises.writeFile(result.filePath, data);
+}
+
+function extensionActions(): ExtensionActionInfo[] {
+  const actions: ExtensionActionInfo[] = [];
+
+  for (const extension of session.defaultSession.getAllExtensions()) {
+    const manifest = extension.manifest as {
+      action?: { default_popup?: string };
+      browser_action?: { default_popup?: string };
+      icons?: Record<string, string>;
+    };
+    const popupPath = manifest.action?.default_popup ?? manifest.browser_action?.default_popup;
+    if (!popupPath) continue;
+    actions.push({
+      id: extension.id,
+      name: extension.name,
+      icon: readExtensionIcon(extension.path, manifest.icons),
+      popupPath: popupPath.replace(/^\//, ''),
+    });
+  }
+
+  return actions;
+}
+
+function readExtensionIcon(
+  extensionPath: string,
+  icons?: Record<string, string>,
+): string | null {
+  if (!icons) return null;
+
+  const sizes = Object.keys(icons)
+    .map(Number)
+    .filter((size) => Number.isFinite(size))
+    .sort((a, b) => b - a);
+
+  for (const size of sizes) {
+    try {
+      const file = path.join(extensionPath, icons[String(size)]);
+      const data = fs.readFileSync(file);
+      const mime = path.extname(file).toLowerCase() === '.svg' ? 'image/svg+xml' : 'image/png';
+      return `data:${mime};base64,${data.toString('base64')}`;
+    } catch {
+      // Try the next size.
+    }
+  }
+  return null;
+}
+
+function openExtensionPopup(state: AppWindow, id: string): void {
+  if (state.panelMode === 'extension-popup' && state.popupExtensionId === id) {
+    setOpenPanel(state, 'none');
+    return;
+  }
+  if (!extensionActions().some((action) => action.id === id)) return;
+  state.popupExtensionId = id;
+  setOpenPanel(state, 'extension-popup');
 }
 
 function windowFor(sender: WebContents): AppWindow | undefined {
@@ -527,6 +609,11 @@ function registerIpc(): void {
   ipcMain.handle('extensions:enable', (_event, id: string, enabled: boolean) =>
     extensionManager?.setEnabled(id, enabled),
   );
+  ipcMain.handle('extensions:actions', () => extensionActions());
+  ipcMain.handle('extensions:popup', (event, id: string) => {
+    const state = windowFor(event.sender);
+    if (state) openExtensionPopup(state, id);
+  });
   ipcMain.handle('extensions:registry', async () => (await fetchRegistry()).entries);
   ipcMain.handle('extensions:registry:install', (_event, id: string) =>
     installRegistryExtension(id),

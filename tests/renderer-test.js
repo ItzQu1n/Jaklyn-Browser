@@ -52,6 +52,9 @@ async function chromeTest() {
       if (name === 'getSettings') {
         return Promise.resolve({ ...defaultSettings, topBarColor: '#303540', toolbarPosition: 'bottom', tabStripPosition: 'left' });
       }
+      if (name === 'getExtensionActions') {
+        return Promise.resolve([{ id: 'ext-1', name: 'Popup Ext', icon: null, popupPath: 'popup.html' }]);
+      }
       return Promise.resolve();
     },
   }));
@@ -92,6 +95,11 @@ async function chromeTest() {
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
   check('chrome: F11 toggles fullscreen', called('toggleFullscreen'));
   check('chrome: saved top bar color applied', doc.documentElement.style.getPropertyValue('--bg-raised') === '#303540');
+
+  const extBtn = doc.querySelector('.ext-btn');
+  check('chrome: extension action button rendered', !!extBtn);
+  extBtn?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check('chrome: extension action opens popup', calls.some((c) => c[0] === 'openExtensionPopup' && c[1] === 'ext-1'));
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
 }
@@ -108,6 +116,7 @@ async function pinnedTabTest() {
         });
       }
       if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
       return Promise.resolve();
     },
   }));
@@ -167,6 +176,7 @@ async function tabGroupsTest() {
       }
       if (name === 'getSettings') return Promise.resolve(defaultSettings);
       if (name === 'isPrivateMode') return Promise.resolve(false);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
       if (name === 'onState') { stateCb = args[0]; return undefined; }
       return Promise.resolve();
     },
