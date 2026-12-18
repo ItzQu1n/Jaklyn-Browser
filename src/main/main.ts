@@ -626,6 +626,17 @@ function registerIpc(): void {
   ipcMain.handle('nav:reload', (event) => windowFor(event.sender)?.tabs.reload());
   ipcMain.handle('nav:stop', (event) => windowFor(event.sender)?.tabs.stop());
   ipcMain.handle('media:popout', (event) => windowFor(event.sender)?.tabs.popOutMedia());
+  ipcMain.handle('network:preconnect-search', (event) => {
+    // Warm up DNS/TLS for the next search so Enter only waits for the page.
+    const state = windowFor(event.sender);
+    const target = state?.isPrivate ? privateSession : session.defaultSession;
+    const searchUrl = searchEngineById(currentSettings().searchEngine).searchUrl;
+    try {
+      target?.preconnect({ url: new URL(searchUrl).origin, numSockets: 2 });
+    } catch {
+      // Invalid search URL: nothing to warm up.
+    }
+  });
   ipcMain.handle('page:print', (event) => {
     const state = windowFor(event.sender);
     if (state) void printActivePage(state);

@@ -213,6 +213,8 @@ export interface JaklynApi {
   reload(): Promise<void>;
   stop(): Promise<void>;
   popOutMedia(): Promise<void>;
+  /** Warm up the connection to the current search engine. */
+  preconnectSearch(): Promise<void>;
   printPage(): Promise<void>;
   zoomIn(): Promise<void>;
   zoomOut(): Promise<void>;

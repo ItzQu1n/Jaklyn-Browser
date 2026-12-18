@@ -27,6 +27,7 @@ const api: JaklynApi = {
   reload: () => ipcRenderer.invoke('nav:reload') as Promise<void>,
   stop: () => ipcRenderer.invoke('nav:stop') as Promise<void>,
   popOutMedia: () => ipcRenderer.invoke('media:popout') as Promise<void>,
+  preconnectSearch: () => ipcRenderer.invoke('network:preconnect-search') as Promise<void>,
   printPage: () => ipcRenderer.invoke('page:print') as Promise<void>,
   zoomIn: () => ipcRenderer.invoke('zoom:in') as Promise<void>,
   zoomOut: () => ipcRenderer.invoke('zoom:out') as Promise<void>,

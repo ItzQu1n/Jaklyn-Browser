@@ -69,6 +69,19 @@
       if (accent) document.documentElement.style.setProperty('--accent', accent);
       const searchUrl = params.get('search') || 'https://duckduckgo.com/?q=';
 
+      // Warm up the connection so the first search does not pay for DNS/TLS.
+      try {
+        const searchOrigin = new URL(searchUrl).origin;
+        for (const rel of ['preconnect', 'dns-prefetch']) {
+          const link = document.createElement('link');
+          link.rel = rel;
+          link.href = searchOrigin;
+          document.head.append(link);
+        }
+      } catch {
+        // Unparseable search URL: skip the hint.
+      }
+
       document.getElementById('search').addEventListener('submit', (event) => {
         event.preventDefault();
         const raw = document.getElementById('q').value.trim();
