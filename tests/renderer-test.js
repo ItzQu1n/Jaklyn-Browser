@@ -391,6 +391,7 @@ async function extensionsPanelTest() {
 
   await tick();
   check('extensions: extension listed', doc.querySelectorAll('#list .extension').length === 1);
+  check('extensions: one scroll area holds both sections', doc.querySelectorAll('#scroll #list, #scroll #available').length === 2);
   check('extensions: name shown', doc.querySelector('#list .extension .name').textContent === 'Test Extension');
   check('extensions: compat summary', /1 supported/.test(doc.querySelector('#list .extension .summary').textContent));
 

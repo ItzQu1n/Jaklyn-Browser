@@ -514,6 +514,19 @@ async function main() {
     !(await chrome.executeJavaScript('document.body.classList.contains("private-window")')),
   );
 
+  // Only one overlay is shown at a time: opening the menu replaces the extensions panel.
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('extensions')");
+  await sleep(800);
+  await chrome.executeJavaScript('document.getElementById("menu-btn").click()');
+  await sleep(800);
+  const menuPanel = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('menu.html'),
+  );
+  check('menu replaces an open panel', !!menuPanel);
+  if (menuPanel) {
+    check('menu panel resized', menuPanel.getBounds().width === 300, JSON.stringify(menuPanel.getBounds()));
+  }
+
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');
   app.exit(failed ? 1 : 0);
