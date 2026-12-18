@@ -516,8 +516,9 @@ function registerIpc(): void {
     const state = windowFor(event.sender);
     if (!state) return null;
     const picked = await dialog.showOpenDialog(state.win, {
-      title: 'Select an extension folder',
-      properties: ['openDirectory'],
+      title: 'Select an extension folder, .zip or .crx',
+      properties: ['openFile', 'openDirectory'],
+      filters: [{ name: 'Extensions', extensions: ['zip', 'crx'] }],
     });
     if (picked.canceled || !picked.filePaths[0]) return null;
     return extensionManager?.install(picked.filePaths[0]);
