@@ -179,6 +179,7 @@ export type {
   CompatReport,
   CompatStatus,
   ExtensionInfo,
+  RegistryEntry,
 } from 'jaklyn-ext-compat';
 
 export interface InitState extends TabListState {
@@ -223,6 +224,9 @@ export interface JaklynApi {
   pickAndInstallExtension(): Promise<ExtensionInfo | null>;
   removeExtension(id: string): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
+  getExtensionRegistry(): Promise<RegistryEntry[]>;
+  installRegistryExtension(id: string): Promise<ExtensionInfo>;
+  openRegistryExtension(id: string): Promise<void>;
   /** Absolute path of a dropped file (empty when unavailable). */
   getFilePath(file: File): string;
   getSettings(): Promise<Settings>;

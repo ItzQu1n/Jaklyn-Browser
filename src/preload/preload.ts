@@ -9,6 +9,7 @@ import {
   JaklynApi,
   ExtensionInfo,
   PanelMode,
+  RegistryEntry,
   SearchEngine,
   Settings,
   TabListState,
@@ -56,6 +57,12 @@ const api: JaklynApi = {
   removeExtension: (id: string) => ipcRenderer.invoke('extensions:remove', id) as Promise<void>,
   setExtensionEnabled: (id: string, enabled: boolean) =>
     ipcRenderer.invoke('extensions:enable', id, enabled) as Promise<void>,
+  getExtensionRegistry: () =>
+    ipcRenderer.invoke('extensions:registry') as Promise<RegistryEntry[]>,
+  installRegistryExtension: (id: string) =>
+    ipcRenderer.invoke('extensions:registry:install', id) as Promise<ExtensionInfo>,
+  openRegistryExtension: (id: string) =>
+    ipcRenderer.invoke('extensions:registry:open', id) as Promise<void>,
   getFilePath: (file: File) => webUtils.getPathForFile(file),
   renameGroup: (groupId: string, name: string) =>
     ipcRenderer.invoke('group:rename', groupId, name) as Promise<void>,

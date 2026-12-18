@@ -3,6 +3,7 @@
   const api = window.jaklyn;
 
   let extensions: ExtensionInfo[] = [];
+  let registry: RegistryEntry[] = [];
 
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -11,6 +12,7 @@
     list: $<HTMLDivElement>('list'),
     error: $<HTMLDivElement>('error'),
     dropzone: $<HTMLDivElement>('dropzone'),
+    available: $<HTMLDivElement>('available'),
   };
 
   function showError(message: string): void {
@@ -37,6 +39,66 @@
       extensions = list;
       render();
     });
+  }
+
+  function renderRegistry(): void {
+    els.available.replaceChildren();
+
+    if (registry.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing in the registry.';
+      els.available.append(empty);
+      return;
+    }
+
+    const installedNames = new Set(extensions.map((info) => info.name));
+
+    for (const entry of registry) {
+      const card = document.createElement('div');
+      card.className = 'extension';
+
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = entry.name;
+      name.title = entry.name;
+
+      const tag = document.createElement('span');
+      tag.className = `tag ${entry.source}`;
+      tag.textContent = entry.source;
+
+      const license = document.createElement('span');
+      license.className = 'license';
+      license.textContent = entry.license ?? '';
+
+      const action = document.createElement('button');
+      action.className = 'action';
+      if (entry.source === 'native') {
+        action.textContent = installedNames.has(entry.name) ? 'Installed' : 'Install';
+        action.disabled = installedNames.has(entry.name);
+        action.addEventListener('click', () =>
+          runInstall(api.installRegistryExtension(entry.id).then((info) => {
+            void refresh();
+            return info;
+          })),
+        );
+      } else {
+        action.textContent = 'Open';
+        action.addEventListener('click', () => void api.openRegistryExtension(entry.id));
+      }
+
+      row.append(name, tag, license, action);
+
+      const description = document.createElement('div');
+      description.className = 'desc';
+      description.textContent = entry.description;
+
+      card.append(row, description);
+      els.available.append(card);
+    }
   }
 
   function statusDot(status: string): HTMLSpanElement {
@@ -120,10 +182,11 @@
       empty.className = 'empty';
       empty.textContent = 'No extensions installed. Use "Load extension…" or drop an archive above.';
       els.list.append(empty);
-      return;
+    } else {
+      for (const info of extensions) els.list.append(extensionCard(info));
     }
 
-    for (const info of extensions) els.list.append(extensionCard(info));
+    renderRegistry();
   }
 
   els.install.addEventListener('click', () => runInstall(api.pickAndInstallExtension()));
@@ -156,4 +219,11 @@
   });
 
   void refresh();
+  void api
+    .getExtensionRegistry()
+    .then((list) => {
+      registry = list;
+      renderRegistry();
+    })
+    .catch((error: Error) => showError(error.message));
 })();

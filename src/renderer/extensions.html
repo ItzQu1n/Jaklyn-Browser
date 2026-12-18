@@ -125,6 +125,58 @@
         background: #3a3e4a;
         color: #ff7a7a;
       }
+      .section-title {
+        padding: 10px 14px 4px;
+        color: #9aa0b0;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      #available {
+        padding: 0 6px 6px;
+      }
+      .tag {
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .tag.native {
+        background: rgba(103, 210, 154, 0.15);
+        color: #67d29a;
+      }
+      .tag.external {
+        background: rgba(154, 160, 176, 0.15);
+        color: #9aa0b0;
+      }
+      .license {
+        color: #9aa0b0;
+        font-size: 10px;
+      }
+      .extension .action {
+        padding: 4px 8px;
+        border: none;
+        border-radius: 6px;
+        background: none;
+        color: var(--accent);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .extension .action:hover:not(:disabled) {
+        background: #3a3e4a;
+      }
+      .extension .action:disabled {
+        color: #6b7080;
+        cursor: default;
+      }
+      .extension .desc {
+        margin: 4px 0 0;
+        color: #9aa0b0;
+        font-size: 11px;
+        line-height: 1.4;
+      }
       .extension .summary {
         margin: 4px 0 0 23px;
         color: #9aa0b0;
@@ -183,6 +235,10 @@
     <div class="dropzone" id="dropzone">Drop a .zip, .crx or extension folder here</div>
     <div id="list">
       <div class="empty">No extensions installed.<br />Use “Load extension…” or drop an archive above.</div>
+    </div>
+    <div class="section-title">Available extensions</div>
+    <div id="available">
+      <div class="empty">Loading registry…</div>
     </div>
     <script src="extensions.js"></script>
   </body>

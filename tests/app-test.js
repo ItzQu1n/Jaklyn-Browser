@@ -24,6 +24,39 @@ class HeadlessView extends OriginalView {
   }
 }
 
+const AdmZip = require('adm-zip');
+const crypto = require('crypto');
+
+const fixtureDir = path.join(__dirname, 'fixtures', 'extensions', 'simple-mv3');
+function buildFixtureZip() {
+  const zip = new AdmZip();
+  zip.addLocalFolder(fixtureDir);
+  return zip.toBuffer();
+}
+const packageBytes = buildFixtureZip();
+const packageHash = crypto.createHash('sha256').update(packageBytes).digest('hex');
+
+const registryIndex = {
+  version: 1,
+  extensions: [
+    { id: 'fixture-ext', name: 'Fixture Extension', version: '1.0.0', description: 'from registry', source: 'native', license: 'MIT', package: 'packages/fixture.zip', sha256: packageHash },
+    { id: 'bad-ext', name: 'Bad Extension', version: '1.0.0', description: 'bad hash', source: 'native', package: 'packages/fixture.zip', sha256: '0'.repeat(64) },
+  ],
+};
+
+const netStub = {
+  fetch: async (url) => {
+    const target = String(url);
+    if (target.endsWith('index.json')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify(registryIndex) };
+    }
+    if (target.endsWith('fixture.zip')) {
+      return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array(packageBytes).buffer };
+    }
+    return { ok: false, status: 404 };
+  },
+};
+
 let lastMenuTemplate = null;
 const menuStub = {
   setApplicationMenu: () => {},
@@ -44,6 +77,7 @@ Module._load = function (request, ...rest) {
           return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
         }
         if (prop === 'Menu') return menuStub;
+        if (prop === 'net') return netStub;
         return target[prop];
       },
     });
@@ -357,6 +391,22 @@ async function main() {
     );
     check('extensions panel lists extension', !!names);
   }
+
+  // Registry store: list entries, install a native one, reject a bad hash.
+  const registryIds = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensionRegistry().then((l) => l.map((e) => e.id).join(","))',
+  );
+  check('registry listed', registryIds.includes('fixture-ext'), registryIds);
+
+  const fromRegistry = await chrome.executeJavaScript(
+    `window.jaklyn.installRegistryExtension('fixture-ext').then((e) => e.name)`,
+  );
+  check('registry install works', fromRegistry === 'Simple Test Extension', String(fromRegistry));
+
+  const badResult = await chrome.executeJavaScript(
+    `window.jaklyn.installRegistryExtension('bad-ext').then(() => 'installed').catch(() => 'rejected')`,
+  );
+  check('registry rejects a bad hash', badResult === 'rejected', badResult);
 
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);

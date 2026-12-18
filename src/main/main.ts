@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  net,
   MenuItemConstructorOptions,
   Session,
   session,
@@ -37,7 +38,12 @@ import {
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
 import { DownloadManager } from './downloads';
-import { ExtensionManager } from 'jaklyn-ext-compat';
+import {
+  ExtensionManager,
+  parseRegistry,
+  resolvePackageUrl,
+  verifyPackage,
+} from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
@@ -85,6 +91,49 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
+
+const REGISTRY_URL =
+  'https://raw.githubusercontent.com/ItzQu1n/jaklyn-ext-compat/main/registry/index.json';
+
+async function fetchRegistry(): Promise<{
+  baseUrl: string;
+  entries: ReturnType<typeof parseRegistry>['extensions'];
+}> {
+  const response = await net.fetch(REGISTRY_URL);
+  if (!response.ok) throw new Error(`Could not load the extension registry (${response.status})`);
+  const index = parseRegistry(await response.text());
+  return {
+    baseUrl: REGISTRY_URL.slice(0, REGISTRY_URL.lastIndexOf('/') + 1),
+    entries: index.extensions,
+  };
+}
+
+async function installRegistryExtension(id: string): Promise<ExtensionInfo | undefined> {
+  if (!extensionManager) return undefined;
+  const { baseUrl, entries } = await fetchRegistry();
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry || entry.source !== 'native') {
+    throw new Error('This extension is not hosted in the registry');
+  }
+  const packageUrl = resolvePackageUrl(entry, baseUrl);
+  if (!packageUrl || !entry.sha256) throw new Error('Registry entry is incomplete');
+
+  const response = await net.fetch(packageUrl);
+  if (!response.ok) throw new Error(`Could not download the extension (${response.status})`);
+
+  const data = Buffer.from(await response.arrayBuffer());
+  if (!verifyPackage(data, entry.sha256)) {
+    throw new Error('Extension package failed its integrity check');
+  }
+
+  const tempFile = path.join(app.getPath('temp'), `jaklyn-ext-${id}-${Date.now()}.zip`);
+  fs.writeFileSync(tempFile, data);
+  try {
+    return await extensionManager.install(tempFile);
+  } finally {
+    fs.rmSync(tempFile, { force: true });
+  }
+}
 
 function createWindow(): AppWindow {
   const win = new BrowserWindow({
@@ -477,6 +526,16 @@ function registerIpc(): void {
   ipcMain.handle('extensions:enable', (_event, id: string, enabled: boolean) =>
     extensionManager?.setEnabled(id, enabled),
   );
+  ipcMain.handle('extensions:registry', async () => (await fetchRegistry()).entries);
+  ipcMain.handle('extensions:registry:install', (_event, id: string) =>
+    installRegistryExtension(id),
+  );
+  ipcMain.handle('extensions:registry:open', async (event, id: string) => {
+    const state = windowFor(event.sender);
+    const entry = (await fetchRegistry()).entries.find((candidate) => candidate.id === id);
+    const target = entry?.downloadUrl ?? entry?.homepage;
+    if (state && target) state.tabs.newTab(target);
+  });
 
   ipcMain.handle('settings:get', () => settings?.get());
   ipcMain.handle('search-engines:get', () => SEARCH_ENGINES);
