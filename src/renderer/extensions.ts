@@ -77,9 +77,13 @@
 
       const action = document.createElement('button');
       action.className = 'action';
-      if (entry.source === 'native') {
-        action.textContent = installedNames.has(entry.name) ? 'Installed' : 'Install';
-        action.disabled = installedNames.has(entry.name);
+      const installed = installedNames.has(entry.name);
+
+      if (installed) {
+        action.textContent = 'Installed';
+        action.disabled = true;
+      } else if (entry.source === 'native') {
+        action.textContent = 'Install';
         action.addEventListener('click', () =>
           runInstall(api.installRegistryExtension(entry.id).then((info) => {
             void refresh();

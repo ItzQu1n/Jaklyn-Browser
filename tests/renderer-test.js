@@ -383,6 +383,7 @@ async function extensionsPanelTest() {
     getExtensionRegistry: () => Promise.resolve([
       { id: 'always-dark', name: 'Always Dark', version: '1.0.0', description: 'Dark everywhere', source: 'native', license: 'MIT', package: 'packages/always-dark.zip', sha256: 'a'.repeat(64) },
       { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', homepage: 'https://example.com' },
+      { id: 'installed-ext', name: 'Test Extension', version: 'latest', description: 'Already here', source: 'external', license: 'MIT', homepage: 'https://example.com' },
     ]),
     installRegistryExtension: (id) => { calls.push(['installRegistryExtension', id]); return Promise.resolve(info); },
     openRegistryExtension: (id) => { calls.push(['openRegistryExtension', id]); return Promise.resolve(); },
@@ -410,7 +411,12 @@ async function extensionsPanelTest() {
 
   const registryRows = () => [...doc.querySelectorAll('#available .extension')];
   const registryRow = (name) => registryRows().find((row) => row.querySelector('.name').textContent === name);
-  check('extensions: registry listed', registryRows().length === 2);
+  check('extensions: registry listed', registryRows().length === 3);
+  check(
+    'extensions: installed external entry marked installed',
+    registryRow('Test Extension').querySelector('.action').textContent === 'Installed' &&
+      registryRow('Test Extension').querySelector('.action').disabled === true,
+  );
   check('extensions: native tag', registryRow('Always Dark').querySelector('.tag').textContent === 'native');
   check('extensions: external tag', registryRow('Dark Reader').querySelector('.tag').textContent === 'external');
 
