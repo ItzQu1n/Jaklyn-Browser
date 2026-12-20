@@ -1,0 +1,181 @@
+JAKLYN BROWSER - THE WHOLE PROJECT, EXPLAINED
+Written for a reader who hasn't followed the work. Plain text, no code.
+
+================================================================
+1. WHAT IT IS
+================================================================
+
+Jaklyn Browser is a web browser I'm building from scratch as an
+application - a real one you can install and use, for Linux and
+Windows. It's called Jaklyn.
+
+Under the hood it uses Electron, which is the same foundation a lot
+of well-known desktop apps use (VS Code, Slack, Discord). Electron is
+Google's open-source browser engine, Chromium, with a small runtime
+around it, so an app can display web pages and also have a normal
+desktop interface. That's not a shortcut - nearly every modern desktop
+browser outside the big three is assembled the same way: you take a
+browser engine, and you build the browser around it.
+
+The browser's own interface and logic are written in TypeScript
+(a strict version of JavaScript), and the whole thing is packaged as
+a single portable app file on Linux and as an installer on Windows.
+
+================================================================
+2. WHAT THE BROWSER CAN DO TODAY
+================================================================
+
+Browsing
+- Real tabs: open, close, switch, middle-click to close
+- Pin tabs (they shrink to a compact icon and stay at the front)
+- Tab groups: put tabs in a colored group, collapse it, rename it
+- Address bar: type a web address, or type a search term and it
+  searches with whichever search engine you picked
+- Back, forward, reload, stop
+- Eight search engines to choose from: DuckDuckGo, Google, Bing,
+  Brave, Ecosia, Qwant, Startpage, Yahoo
+
+Data
+- Downloads panel: live progress, pause/resume/cancel, open the file,
+  show it in its folder
+- History: every page you visit is recorded, searchable, clearable
+- Bookmarks: star a page (or Ctrl+D), searchable list, remove any
+
+Privacy
+- Private mode: one click (or Ctrl+Shift+N) switches the window into
+  a separate session. Nothing from it is saved to history, its
+  cookies and data are wiped when you switch back. It looks different
+  (purple "Private" badge) so you can't confuse it with normal mode.
+
+Tools
+- Find in page (Ctrl+F) with a match counter
+- Zoom in/out/reset, remembered per website
+- Save the page as a PDF (Ctrl+P)
+- Fullscreen (F11)
+- Pop any video out into a small always-on-top window
+  (picture-in-picture) - hover the video and click the button, or use
+  the toolbar button
+- A normal right-click menu: spelling suggestions, add to dictionary,
+  copy/paste, link and image options, reload, inspect
+
+Customization
+- Three-dot main menu, like the big browsers
+- Settings panel: top bar color, accent color (applies everywhere),
+  interface font - either one of the common installed fonts or your
+  own font file you upload - search engine, and layout: put the
+  address bar at the top or bottom, and the tabs on top or as a left
+  sidebar
+- Dark theme throughout
+
+================================================================
+3. EXTENSIONS
+================================================================
+
+Extensions are small add-on programs that change how a browser
+behaves (ad blockers, password managers, dark mode, and so on).
+
+The browser can install Chromium (Chrome-style) extensions from a
+folder, a .zip or a .crx file - by button or by dragging the file onto
+the Extensions panel. For each one it shows a compatibility report:
+which features the extension asks for and which ones this browser can
+actually provide. You can enable, disable and remove them, and
+extensions that add a toolbar icon get one, with their own popup window
+shown inside the browser.
+
+There is also an extension store built into the browser. It's a
+catalog kept in one of my code repositories:
+- "native" entries are extensions I host myself - the browser
+  downloads them and verifies a cryptographic checksum (SHA-256)
+  before installing, so a tampered file is rejected.
+- "external" entries point at the extension's official release page,
+  with a button that opens it.
+
+Two extensions of my own are published there so far: "Always Dark"
+(applies a dark theme to every website) and "Hide Shorts" (removes
+YouTube's Shorts shelves).
+
+Honest limits
+- Firefox extensions cannot run here. Firefox extensions belong to a
+  different engine (Gecko) entirely - it's not a matter of effort.
+- Some Chrome extensions only partly work, because Electron doesn't
+  implement every API Chrome has. I built a compatibility layer that
+  fills in the most common missing pieces (notifications, ad-blocking
+  rules, toolbar buttons, context menus and more), and the report in
+  the app tells you honestly what is supported, partial or missing.
+- Extensions are unsigned and installed by hand - there is no Chrome
+  Web Store integration (that's Google's service).
+
+================================================================
+4. THE NEW ENGINE PROJECT
+================================================================
+
+Right now the browser runs on the official, pre-built Electron. The
+next step is building my own Electron from its source code, so I fully
+control the engine the browser ships with.
+
+Why
+- Fix problems at the root instead of working around them.
+- Add engine-level features instead of only app-level ones.
+- Own the whole stack, not just the interface.
+
+How it works
+- The engine's source lives in my own repository (jaklyn-electron),
+  based on Electron version 33.4.11 to match the browser.
+- Building it requires downloading the full browser-engine source
+  (about 114 gigabytes) and compiling tens of thousands of C++ files
+  into one program. That's the same process Google, Microsoft and
+  everyone else uses to make a browser - it's just a lot of it.
+
+Where it stands (out of 14 steps)
+  1-6   DONE     own copy of the source, build tools, full download,
+                 compiler setup, configuration
+  7     RUNNING  compiling the engine (the long part, about 60%)
+  8-9   NEXT     confirm the finished engine runs and passes the
+                 existing automated tests
+  10-14 LATER    one-command rebuilds, our first engine patch, then
+                 packaging the browser with it
+
+On this machine the setup needed several fixes (missing system
+libraries, a code generator that behaves differently on a newer
+Linux distribution, header conflicts). Each one was diagnosed and
+solved. It is slow, careful work - not blocked, just big.
+
+================================================================
+5. HOW THE QUALITY IS CHECKED
+================================================================
+
+Nothing is "done" because it looks done. Every feature is tested
+automatically:
+- Unit tests run the interface and data logic in a simulated browser
+  (about 130 checks).
+- An integration test launches the real application invisibly and
+  drives it like a user would - clicking buttons, checking that panels
+  open, extensions install, settings stick, private mode really hides
+  your history (about 56 checks).
+- Both suites must pass before anything is released. I also release
+  numbered versions (0.1.0 through 0.4.0 so far) with downloadable
+  installers.
+
+================================================================
+6. WHERE EVERYTHING LIVES
+================================================================
+
+- Jaklyn-Browser    - the browser application itself
+- jaklyn-ext-compat - the extension compatibility layer and the
+                      extension store catalog
+- jaklyn-electron   - the custom browser engine (new)
+
+All are public repositories under my GitHub account (ItzQu1n), and the
+browser's finished installers are published on its Releases page.
+
+================================================================
+7. WHAT'S NEXT
+================================================================
+
+Finish the engine build and prove it works, then start making our own
+changes to the engine. After that, the extension compatibility layer
+gets deeper Firefox-style support (running more cross-browser
+extensions), and the browser gets the remaining "big browser"
+features - things like session restore, profiles and ad blocking.
+
+- Sebastian

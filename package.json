@@ -1,7 +1,7 @@
 {
   "name": "jaklyn-browser",
   "productName": "Jaklyn Browser",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Jaklyn Browser - a minimal tabbed Electron browser",
   "main": "dist/main/main.js",
   "author": {
@@ -18,7 +18,8 @@
     "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
     "test": "npm run build && node tests/renderer-test.js && node --test tests/main-test.js",
     "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless",
-    "test:main": "npm run build && node --test tests/main-test.js"
+    "test:main": "npm run build && node --test tests/main-test.js",
+    "dist:engine": "npm run build && electron-builder --linux AppImage -c.electronDist=${JAKLYN_ELECTRON_DIST:-/home/sebastianq/electron-build/dist-runtime}"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",

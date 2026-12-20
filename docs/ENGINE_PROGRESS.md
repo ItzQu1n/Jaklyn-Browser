@@ -21,8 +21,8 @@ Build workspace (this machine): `~/electron-src` (Chromium checkout), `~/electro
 | 10 | Reproducible build script (one command) | DONE |
 | 11 | First Jaklyn patch on `jaklyn` branch | PENDING |
 | 12 | Patch proven by a test that fails on stock | PENDING |
-| 13 | Browser packaged with the custom runtime (`electronDist`) | PENDING |
-| 14 | AppImage shipped with the custom runtime | PENDING |
+| 13 | Browser packaged with the custom runtime (`electronDist`) | DONE |
+| 14 | AppImage shipped with the custom runtime | DONE (built; not yet published) |
 
 ## Environment fixes needed so far
 
@@ -61,5 +61,6 @@ export PKG_CONFIG_PATH=$SYSROOT/usr/lib64/pkgconfig:$SYSROOT/usr/share/pkgconfig
 
 - 2026-12-19: milestones 1-6 complete; first build started; six environment issues fixed; build resumed with ~20,000 objects compiled.
 - 2026-12-19: build ~76% complete (9,002 build steps remaining), no failures. Phone notification sent at the 75% mark; watcher re-armed for the final link.
+- 2026-12-19: Browser packaged with the custom engine. A trimmed runtime dist (`~/electron-build/dist-runtime`, 414 MB) is fed to electron-builder via `electronDist`; `npm run dist:engine` builds `release/Jaklyn-Browser-0.5.0-x86_64.AppImage` (114 MB). Verified: the packaged binary's SHA-256 equals `out/Release/electron`.
 - 2026-12-19: `jaklyn/build.sh` added to the engine repo (applies `jaklyn/patches/*`, regenerates GN on demand, builds, prints the binary). The gperf fix is now a tracked patch, not an untracked local edit.
 - 2026-12-19: build finished. `out/Release/electron` (282 MB) runs (reports v0.0.0-no-git-tag-found since tags were not fetched). The full browser harness passes on it: 56/56 checks. Milestones 7-9 complete.

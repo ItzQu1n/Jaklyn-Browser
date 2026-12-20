@@ -1,0 +1,52 @@
+JAKLYN BROWSER - BUILDING OUR OWN BROWSER ENGINE
+Progress update
+
+WHAT WE'RE DOING
+Jaklyn Browser is our own web browser. It's built on top of Electron,
+the same engine that powers apps like VS Code and Slack: Google's
+open-source browser engine (Chromium) with a runtime wrapped around it.
+
+Instead of just using the ready-made version of Electron, we're now
+building our own copy of it from the original source code. That means we
+own the engine we ship - if something is broken or missing, we can fix it
+ourselves at the source level instead of waiting on someone else.
+
+WHERE WE ARE
+
+  [x] Our own copy of the engine's source code, with full history
+  [x] Build tools installed and configured
+  [x] Full source download (about 114 GB - yes, gigabytes)
+  [x] Preparing the compiler environment
+  [x] Build configuration generated
+  [ ] Building the engine  <-- we are here, around 60% done
+  [ ] Testing the finished engine
+  [ ] Packaging the browser with it
+
+  Progress: [###############-----------] about 60%
+
+It's like renovating a car from the chassis up: the blueprint is ready,
+the workshop is set up, and the engine is on the bench being assembled.
+The assembly is the long part - it involves compiling tens of
+thousands of individual source files.
+
+WHAT HAS BEEN TRICKY
+Building a browser engine from scratch on a normal computer is fussy.
+So far we've had to solve six environment problems - missing system
+libraries, a version mismatch with a code generator, header files that
+conflicted with the compiler's own - each one found and fixed. Nothing
+has been a blocker, it's just slow, careful work.
+
+WHAT'S NEXT
+1. Finish compiling and linking the engine.
+2. Confirm it actually runs.
+3. Run our existing automated tests against it (the browser has
+   thousands of checks).
+4. Make our first real change to the engine and prove it with a test.
+5. Package the browser with our engine and ship it.
+
+WHY IT MATTERS
+Once this is done, Jaklyn Browser runs on an engine we fully control -
+we can add features the big browsers have, fix bugs at the root, and
+keep improving it without depending on anyone else's release schedule.
+
+- Sebastian
