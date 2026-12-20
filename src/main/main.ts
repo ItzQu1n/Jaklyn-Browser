@@ -51,6 +51,7 @@ import {
   verifyPackage,
 } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
+import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
 import { ZoomStore } from './zoom';
@@ -73,6 +74,8 @@ let privateDownloads: DownloadManager | null = null;
 let privateSession: Session | null = null;
 let extensionManager: ExtensionManager | null = null;
 let zoomStore: ZoomStore | null = null;
+let sessionStore: SessionStore | null = null;
+const windowSessions = new Map<number, { urls: string[]; activeUrl: string | null }>();
 let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
 
@@ -174,7 +177,21 @@ function createWindow(): AppWindow {
 
   state.tabs = new TabManager(win, {
     startPage: path.join(__dirname, '../renderer/start.html'),
-    onStateChanged: (tabState) => win.webContents.send('state:update', tabState),
+    onStateChanged: (tabState) => {
+      win.webContents.send('state:update', tabState);
+      if (!state.isPrivate && sessionStore) {
+        const urls = tabState.tabs
+          .map((tab) => tab.url)
+          .filter((url) => /^https?:/i.test(url));
+        const activeUrl = tabState.tabs.find((tab) => tab.id === tabState.activeId)?.url ?? null;
+        windowSessions.set(win.webContents.id, { urls, activeUrl });
+        const all = [...windowSessions.values()];
+        sessionStore.save({
+          urls: all.flatMap((entry) => entry.urls),
+          activeUrl,
+        });
+      }
+    },
     onFocusAddressBar: () => {
       win.webContents.focus();
       win.webContents.send('shortcut:focus-address');
@@ -640,6 +657,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('tab:new', (event, url?: string) => windowFor(event.sender)?.tabs.newTab(url));
+  ipcMain.handle('tab:reopen', (event) => windowFor(event.sender)?.tabs.reopenClosedTab());
   ipcMain.handle('tab:close', (event, id: number) => windowFor(event.sender)?.tabs.closeTab(id));
   ipcMain.handle('tab:activate', (event, id: number) => windowFor(event.sender)?.tabs.activateTab(id));
   ipcMain.handle('nav:go', (event, url: string) => windowFor(event.sender)?.tabs.navigate(url));
@@ -812,6 +830,7 @@ app.whenReady().then(() => {
   history = new HistoryStore();
   bookmarks = new BookmarkStore();
   zoomStore = new ZoomStore();
+  sessionStore = new SessionStore(path.join(app.getPath('userData'), 'session.json'));
 
   normalDownloads = new DownloadManager((entries) => broadcastDownloads(entries, false));
   normalDownloads.init(session.defaultSession);
@@ -836,7 +855,10 @@ app.whenReady().then(() => {
   extensionManager.restore();
 
   registerIpc();
-  createWindow();
+  const firstWindow = createWindow();
+
+  const lastSession = sessionStore.load();
+  if (lastSession) firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -845,6 +867,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   history?.flush();
+  sessionStore?.flush();
 });
 
 app.on('window-all-closed', () => {

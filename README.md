@@ -25,7 +25,8 @@ click **More info** → **Run anyway**.
 
 ## Features
 
-- **Tabs** - open, close, switch, middle-click to close; `Ctrl+T` / `Ctrl+W`
+- **Tabs** - open, close, switch, middle-click to close, `Ctrl+Shift+T` to reopen the last closed tab; `Ctrl+T` / `Ctrl+W`
+- **Session restore** - open tabs come back on the next launch
 - **Tab groups** - right-click a tab to pin it or put it in a colored group; click the group pill to collapse, double-click to rename
 - **Find in page** - `Ctrl+F` bar with match counter and next/previous
 - **Page zoom** - `Ctrl+=` / `Ctrl+-` / `Ctrl+0`, remembered per site
@@ -48,6 +49,7 @@ click **More info** → **Run anyway**.
 | --- | --- |
 | `Ctrl+T` | New tab |
 | `Ctrl+W` | Close tab |
+| `Ctrl+Shift+T` | Reopen closed tab |
 | `Ctrl+L` | Focus address bar |
 | `Ctrl+R` | Reload |
 | `Ctrl+F` | Find in page |

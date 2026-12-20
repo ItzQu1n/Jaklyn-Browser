@@ -19,6 +19,7 @@ import {
 const api: JaklynApi = {
   getInitState: () => ipcRenderer.invoke('app:get-init') as Promise<InitState>,
   newTab: (url?: string) => ipcRenderer.invoke('tab:new', url) as Promise<void>,
+  reopenClosedTab: () => ipcRenderer.invoke('tab:reopen') as Promise<void>,
   closeTab: (id: number) => ipcRenderer.invoke('tab:close', id) as Promise<void>,
   activateTab: (id: number) => ipcRenderer.invoke('tab:activate', id) as Promise<void>,
   navigate: (url: string) => ipcRenderer.invoke('nav:go', url) as Promise<void>,

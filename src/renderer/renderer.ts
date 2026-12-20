@@ -298,6 +298,9 @@ document.addEventListener('keydown', (event) => {
   } else if (ctrl && key === '0') {
     event.preventDefault();
     void api.zoomReset();
+  } else if (ctrl && event.shiftKey && key === 't') {
+    event.preventDefault();
+    void api.reopenClosedTab();
   } else if (ctrl && key === 't') {
     event.preventDefault();
     void api.newTab();

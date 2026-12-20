@@ -77,6 +77,7 @@ async function chromeTest() {
   for (const key of ['f', 'p', '=', '-', '0']) {
     doc.dispatchEvent(new window.KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }));
   }
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 't', ctrlKey: true, shiftKey: true, bubbles: true }));
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, shiftKey: true, bubbles: true }));
   doc.querySelector('.tab').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
@@ -93,6 +94,7 @@ async function chromeTest() {
   check('chrome: Ctrl+- zooms out', called('zoomOut'));
   check('chrome: Ctrl+0 resets zoom', called('zoomReset'));
   check('chrome: Ctrl+Shift+N toggles private mode', called('togglePrivateMode'));
+  check('chrome: Ctrl+Shift+T reopens closed tab', called('reopenClosedTab'));
   check('chrome: right-click opens tab menu', calls.some((c) => c[0] === 'showTabMenu' && c[1] === 1));
   check('chrome: address bar navigates', calls.some((c) => c[0] === 'navigate' && c[1] === 'example.com'));
   check('chrome: address focus preconnects search', called('preconnectSearch'));

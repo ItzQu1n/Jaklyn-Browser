@@ -205,6 +205,7 @@ export interface InitState extends TabListState {
 export interface JaklynApi {
   getInitState(): Promise<InitState>;
   newTab(url?: string): Promise<void>;
+  reopenClosedTab(): Promise<void>;
   closeTab(id: number): Promise<void>;
   activateTab(id: number): Promise<void>;
   navigate(url: string): Promise<void>;

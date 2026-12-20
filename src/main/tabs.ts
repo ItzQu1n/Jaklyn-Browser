@@ -53,6 +53,10 @@ export interface TabManagerOptions {
   onContextMenu?: (params: ContextMenuParams, wc: WebContents) => void;
 }
 
+interface ClosedTab {
+  url: string;
+}
+
 interface Tab {
   id: number;
   view: WebContentsView;
@@ -90,6 +94,7 @@ export class TabManager {
   private session: Session | undefined;
   private groups = new Map<string, TabGroup>();
   private nextGroupId = 1;
+  private closedTabs: ClosedTab[] = [];
 
   constructor(
     private readonly win: BrowserWindow,
@@ -178,6 +183,10 @@ export class TabManager {
     if (!tab) return;
 
     const index = this.order.indexOf(id);
+    if (/^https?:/i.test(tab.url)) {
+      this.closedTabs.push({ url: tab.url });
+      if (this.closedTabs.length > 25) this.closedTabs.shift();
+    }
     this.destroyTab(id);
     this.order.splice(index, 1);
     this.cleanupGroups();
@@ -311,6 +320,29 @@ export class TabManager {
     const wc = this.activeTab()?.view.webContents;
     if (!wc) return null;
     return wc.printToPDF({ printBackground: true });
+  }
+
+  /** Reopen the most recently closed tab (Ctrl+Shift+T). */
+  reopenClosedTab(): void {
+    const entry = this.closedTabs.pop();
+    if (entry) this.newTab(entry.url);
+  }
+
+  /** Replace all tabs with a restored session. */
+  restoreTabs(urls: string[], activeUrl: string | null): void {
+    if (urls.length === 0) return;
+    for (const id of [...this.order]) this.destroyTab(id);
+    this.order = [];
+    this.activeId = null;
+    this.groups.clear();
+
+    for (const url of urls) this.newTab(url);
+
+    const activeIndex = activeUrl ? urls.indexOf(activeUrl) : -1;
+    if (activeIndex >= 0) {
+      const target = this.order[activeIndex];
+      if (target !== undefined) this.activateTab(target);
+    }
   }
 
   /** Reload open start pages so they pick up new accent/search settings. */
@@ -524,6 +556,9 @@ export class TabManager {
       } else if (ctrl && key === '0') {
         event.preventDefault();
         this.zoom(0);
+      } else if (ctrl && input.shift && key === 't') {
+        event.preventDefault();
+        this.reopenClosedTab();
       } else if (ctrl && key === 't') {
         event.preventDefault();
         this.newTab();

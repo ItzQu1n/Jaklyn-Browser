@@ -105,3 +105,44 @@ test('video gets a pop out item and every menu navigates', () => {
     assert.ok(template.some((item) => item.label === label), label);
   }
 });
+
+/* ---------------- session store ---------------- */
+
+const fs = require('node:fs');
+
+test('session store saves and loads', async () => {
+  const { SessionStore } = require(path.join(__dirname, '..', 'dist', 'main', 'session-store.js'));
+  const file = path.join(__dirname, '..', '.test-session', 'session.json');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+
+  const store = new SessionStore(file, 10);
+  store.save({ urls: ['https://a.dev/', 'https://b.dev/'], activeUrl: 'https://b.dev/' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const loaded = store.load();
+  assert.deepEqual(loaded.urls, ['https://a.dev/', 'https://b.dev/']);
+  assert.equal(loaded.activeUrl, 'https://b.dev/');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
+
+test('session store ignores non-web urls', () => {
+  const { SessionStore } = require(path.join(__dirname, '..', 'dist', 'main', 'session-store.js'));
+  const file = path.join(__dirname, '..', '.test-session', 'only-local.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ urls: ['file:///start.html', 'about:blank'], activeUrl: null }));
+  assert.equal(new SessionStore(file, 10).load(), null);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
+
+test('session store flush writes immediately', () => {
+  const { SessionStore } = require(path.join(__dirname, '..', 'dist', 'main', 'session-store.js'));
+  const file = path.join(__dirname, '..', '.test-session', 'flush.json');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+
+  const store = new SessionStore(file, 10000);
+  store.save({ urls: ['https://a.dev/'], activeUrl: 'https://a.dev/' });
+  assert.equal(fs.existsSync(file), false);
+  store.flush();
+  assert.equal(store.load().urls.length, 1);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});

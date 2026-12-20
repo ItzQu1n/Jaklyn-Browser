@@ -502,6 +502,24 @@ async function main() {
   const afterRemove = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l.length)');
   check('extension removed', afterRemove === 0, String(afterRemove));
 
+  // Reopen closed tab.
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await sleep(800);
+  const tabCountBefore = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  await chrome.executeJavaScript('[...document.querySelectorAll(".tab .close")].pop().click()');
+  await sleep(600);
+  const tabCountClosed = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  await chrome.executeJavaScript(
+    'document.dispatchEvent(new KeyboardEvent("keydown", { key: "t", ctrlKey: true, shiftKey: true, bubbles: true }))',
+  );
+  await sleep(1000);
+  const tabCountReopened = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  check(
+    'reopen closed tab',
+    tabCountClosed === tabCountBefore - 1 && tabCountReopened === tabCountBefore,
+    `${tabCountBefore} -> ${tabCountClosed} -> ${tabCountReopened}`,
+  );
+
   // Private mode: same window switches session on and off.
   check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
 
