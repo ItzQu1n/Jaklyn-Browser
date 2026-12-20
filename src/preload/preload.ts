@@ -124,6 +124,9 @@ const api: JaklynApi = {
   onFocusAddressBar: (cb: () => void) => {
     ipcRenderer.on('shortcut:focus-address', () => cb());
   },
+  onTabClosed: (cb: () => void) => {
+    ipcRenderer.on('tab:closed', () => cb());
+  },
 };
 
 contextBridge.exposeInMainWorld('jaklyn', api);

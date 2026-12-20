@@ -236,6 +236,7 @@ function createWindow(): AppWindow {
     onFind: () => openFind(state),
     onPrint: () => void printActivePage(state),
     onDownloads: () => setOpenPanel(state, 'downloads'),
+    onTabClosed: () => win.webContents.send('tab:closed'),
     onFoundInPage: (result) => {
       if (state.panelMode === 'find') state.panelView.webContents.send('find:result', result);
     },

@@ -509,6 +509,26 @@ async function main() {
   await chrome.executeJavaScript('[...document.querySelectorAll(".tab .close")].pop().click()');
   await sleep(600);
   const tabCountClosed = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  check(
+    'closed-tab toast appears',
+    !(await chrome.executeJavaScript('document.getElementById("toast").classList.contains("hidden")')),
+  );
+
+  await chrome.executeJavaScript('document.getElementById("toast-undo").click()');
+  await sleep(1000);
+  const tabCountUndone = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  check(
+    'toast undo reopens the tab',
+    tabCountClosed === tabCountBefore - 1 && tabCountUndone === tabCountBefore,
+    `${tabCountBefore} -> ${tabCountClosed} -> ${tabCountUndone}`,
+  );
+  check(
+    'toast hidden after undo',
+    await chrome.executeJavaScript('document.getElementById("toast").classList.contains("hidden")'),
+  );
+
+  await chrome.executeJavaScript('[...document.querySelectorAll(".tab .close")].pop().click()');
+  await sleep(600);
   await chrome.executeJavaScript(
     'document.dispatchEvent(new KeyboardEvent("keydown", { key: "t", ctrlKey: true, shiftKey: true, bubbles: true }))',
   );
@@ -516,8 +536,8 @@ async function main() {
   const tabCountReopened = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
   check(
     'reopen closed tab',
-    tabCountClosed === tabCountBefore - 1 && tabCountReopened === tabCountBefore,
-    `${tabCountBefore} -> ${tabCountClosed} -> ${tabCountReopened}`,
+    tabCountReopened === tabCountBefore,
+    `${tabCountBefore} -> ${tabCountReopened}`,
   );
 
   // Private mode: same window switches session on and off.
