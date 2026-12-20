@@ -7,6 +7,7 @@ type HistoryEntry = import('../shared/types').HistoryEntry;
 type BookmarkEntry = import('../shared/types').BookmarkEntry;
 type TabGroup = import('../shared/types').TabGroup;
 type ExtensionInfo = import('../shared/types').ExtensionInfo;
+type ClearDataOptions = import('../shared/types').ClearDataOptions;
 type CompatCapability = import('../shared/types').CompatCapability;
 type RegistryEntry = import('../shared/types').RegistryEntry;
 type ExtensionActionInfo = import('../shared/types').ExtensionActionInfo;

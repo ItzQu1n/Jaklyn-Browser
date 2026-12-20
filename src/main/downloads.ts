@@ -51,6 +51,12 @@ export class DownloadManager {
     });
   }
 
+  /** Forget the recorded downloads (files on disk are untouched). */
+  clearEntries(): void {
+    this.entries.clear();
+    this.emit();
+  }
+
   getEntries(): DownloadState[] {
     return [...this.entries.values()];
   }

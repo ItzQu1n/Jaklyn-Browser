@@ -46,6 +46,10 @@ export const BOOKMARKS_PANEL_WIDTH = 420;
 export const FIND_PANEL_HEIGHT = 52;
 export const FIND_PANEL_WIDTH = 360;
 
+/** Size of the clear browsing data panel. */
+export const CLEAR_DATA_PANEL_HEIGHT = 320;
+export const CLEAR_DATA_PANEL_WIDTH = 380;
+
 /** Size of the main menu dropdown. */
 export const MENU_PANEL_HEIGHT = 520;
 export const MENU_PANEL_WIDTH = 300;
@@ -72,9 +76,18 @@ export type PanelMode =
   | 'find'
   | 'menu'
   | 'extensions'
+  | 'cleardata'
   | 'extension-popup';
 
 /** Result of a find-in-page request. */
+/** What to wipe when clearing browsing data. */
+export interface ClearDataOptions {
+  history: boolean;
+  cookies: boolean;
+  cache: boolean;
+  downloads: boolean;
+}
+
 export interface FindResult {
   matches: number;
   activeMatchOrdinal: number;
@@ -228,6 +241,7 @@ export interface JaklynApi {
   getDownloads(): Promise<DownloadState[]>;
   getHistory(): Promise<HistoryEntry[]>;
   clearHistory(): Promise<void>;
+  clearBrowsingData(options: ClearDataOptions): Promise<void>;
   getBookmarks(): Promise<BookmarkEntry[]>;
   toggleBookmark(url: string, title: string): Promise<BookmarkEntry[]>;
   removeBookmark(url: string): Promise<BookmarkEntry[]>;
