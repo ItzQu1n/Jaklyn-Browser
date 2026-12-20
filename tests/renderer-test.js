@@ -249,6 +249,39 @@ async function menuPanelTest() {
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
 }
 
+async function tabClosedToastTest() {
+  let tabClosedCb = null;
+  const { window, doc, calls } = makeDom('index.html', (calls) => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') return Promise.resolve({ tabs: [], activeId: null, downloads: [], bookmarks: [] });
+      if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      if (name === 'isPrivateMode') return Promise.resolve(false);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
+      if (name === 'onTabClosed') {
+        tabClosedCb = args[0];
+        return undefined;
+      }
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  const toast = doc.getElementById('toast');
+  check('toast hidden at first', toast.classList.contains('hidden'));
+
+  tabClosedCb();
+  check('toast shown after closing a tab', !toast.classList.contains('hidden'));
+  check(
+    'toast text',
+    toast.textContent.includes('Looks like you closed a tab') && toast.textContent.includes('Want to undo?'),
+  );
+
+  doc.getElementById('toast-undo').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check('toast undo reopens', calls.some((c) => c[0] === 'reopenClosedTab'));
+  check('toast hidden after undo', toast.classList.contains('hidden'));
+}
+
 async function downloadsPanelTest() {
   let updateCb = null;
   const { window, doc, calls } = makeDom('downloads.html', (calls) => ({
@@ -685,6 +718,7 @@ function preloadSafetyTest() {
   await tabGroupsTest();
   await menuPanelTest();
   await extensionsPanelTest();
+  await tabClosedToastTest();
   await downloadsPanelTest();
   await historyPanelTest();
   await bookmarksPanelTest();

@@ -45,6 +45,8 @@ export interface TabManagerOptions {
   onPrint?: () => void;
   /** Called for Ctrl+J inside a page. */
   onDownloads?: () => void;
+  /** Called when a web tab is closed and can be reopened. */
+  onTabClosed?: (url: string) => void;
   /** Receives find-in-page match counts. */
   onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
   /** Per-site zoom persistence. */
@@ -186,6 +188,7 @@ export class TabManager {
     if (/^https?:/i.test(tab.url)) {
       this.closedTabs.push({ url: tab.url });
       if (this.closedTabs.length > 25) this.closedTabs.shift();
+      this.opts.onTabClosed?.(tab.url);
     }
     this.destroyTab(id);
     this.order.splice(index, 1);

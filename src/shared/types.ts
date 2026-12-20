@@ -272,4 +272,5 @@ export interface JaklynApi {
   onFindResult(cb: (result: FindResult) => void): void;
   onFindFocus(cb: () => void): void;
   onFocusAddressBar(cb: () => void): void;
+  onTabClosed(cb: () => void): void;
 }

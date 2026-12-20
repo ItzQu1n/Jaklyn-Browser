@@ -20,7 +20,28 @@ const els = {
   bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
   extActions: $<HTMLDivElement>('ext-actions'),
   menuBtn: $<HTMLButtonElement>('menu-btn'),
+  toast: $<HTMLDivElement>('toast'),
+  toastUndo: $<HTMLButtonElement>('toast-undo'),
 };
+
+let toastTimer: number | null = null;
+
+function hideTabClosedToast(): void {
+  if (toastTimer !== null) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  els.toast.classList.add('hidden');
+}
+
+function showTabClosedToast(): void {
+  els.toast.classList.remove('hidden');
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toastTimer = null;
+    els.toast.classList.add('hidden');
+  }, 5000);
+}
 
 function renderExtensionActions(actions: ExtensionActionInfo[]): void {
   if (!Array.isArray(actions)) return;
@@ -230,6 +251,11 @@ els.reload.addEventListener('click', () => {
   void (tab?.loading ? api.stop() : api.reload());
 });
 
+els.toastUndo.addEventListener('click', () => {
+  hideTabClosedToast();
+  void api.reopenClosedTab();
+});
+
 els.addressForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const value = els.address.value.trim();
@@ -343,6 +369,8 @@ api.onExtensions(() => {
 void api.getExtensionActions().then(renderExtensionActions);
 
 api.onFocusAddressBar(() => els.address.focus());
+
+api.onTabClosed(() => showTabClosedToast());
 
 void api.getInitState().then((state) => {
   bookmarks = state.bookmarks ?? [];
