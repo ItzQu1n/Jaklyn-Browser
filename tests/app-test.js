@@ -140,6 +140,16 @@ async function main() {
     (await chrome.executeJavaScript('document.querySelector(".tab .title")?.textContent')) === 'New Tab',
   );
 
+  const startTabView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const scriptDisplay = startTabView
+    ? await startTabView.webContents.executeJavaScript(
+        'getComputedStyle(document.querySelector("script")).display',
+      )
+    : 'missing';
+  check('start page uses the engine base styles', scriptDisplay === 'none', scriptDisplay);
+
   await chrome.executeJavaScript('document.getElementById("new-tab").click()');
   await sleep(400);
   check('new tab button adds a tab', (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === 2);

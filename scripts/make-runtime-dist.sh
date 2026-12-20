@@ -17,7 +17,7 @@ KEEP_LOCALES="en-US en-GB es es-419 fr de pt-BR ru zh-CN zh-TW ja ko hi ar"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
-for file in electron chrome_100_percent.pak chrome_200_percent.pak \
+for file in electron chrome_100_percent.pak chrome_200_percent.pak resources.pak \
   chrome_crashpad_handler icudtl.dat libEGL.so libGLESv2.so libffmpeg.so \
   libvk_swiftshader.so libvulkan.so.1 snapshot_blob.bin v8_context_snapshot.bin \
   vk_swiftshader_icd.json; do
