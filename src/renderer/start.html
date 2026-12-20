@@ -55,6 +55,20 @@
         color: #8b90a0;
         font-size: 13px;
       }
+      .wallpaper {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: -2;
+      }
+      .wallpaper-shade {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 11, 16, 0.45);
+        z-index: -1;
+      }
     </style>
   </head>
   <body>
@@ -68,6 +82,27 @@
       const accent = params.get('accent');
       if (accent) document.documentElement.style.setProperty('--accent', accent);
       const searchUrl = params.get('search') || 'https://duckduckgo.com/?q=';
+
+      // Wallpaper: image, gif or video behind the page content.
+      const wallpaper = params.get('wallpaper');
+      if (wallpaper) {
+        if (/\.(mp4|webm)$/i.test(wallpaper)) {
+          const video = document.createElement('video');
+          video.className = 'wallpaper';
+          video.src = wallpaper;
+          video.autoplay = true;
+          video.muted = true;
+          video.loop = true;
+          document.body.prepend(video);
+        } else {
+          document.body.style.backgroundImage = `url("${wallpaper}")`;
+          document.body.style.backgroundSize = 'cover';
+          document.body.style.backgroundPosition = 'center';
+        }
+        const shade = document.createElement('div');
+        shade.className = 'wallpaper-shade';
+        document.body.prepend(shade);
+      }
 
       // Warm up the connection so the first search does not pay for DNS/TLS.
       try {

@@ -572,6 +572,19 @@ async function main() {
     `${tabCountBefore} -> ${tabCountReopened}`,
   );
 
+  // Wallpaper: uploaded through IPC, the start page picks it up on reload.
+  const startView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  await chrome.executeJavaScript("window.jaklyn.uploadWallpaper('wp.png', new Uint8Array([1, 2, 3]).buffer)");
+  await sleep(1500);
+  const wallpaperStyle = startView
+    ? await startView.webContents.executeJavaScript('document.body.style.backgroundImage')
+    : '';
+  check('wallpaper applied to start page', String(wallpaperStyle).includes('wallpaper.png'), String(wallpaperStyle).slice(0, 90));
+  await chrome.executeJavaScript('window.jaklyn.removeWallpaper()');
+  await sleep(800);
+
   // Private mode: same window switches session on and off.
   check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
 

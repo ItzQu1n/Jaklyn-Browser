@@ -15,6 +15,7 @@ import {
 import * as fs from 'fs';
 import * as https from 'https';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import {
   BOOKMARKS_PANEL_HEIGHT,
   BOOKMARKS_PANEL_WIDTH,
@@ -211,10 +212,14 @@ function createWindow(): AppWindow {
     onTogglePrivateMode: () => togglePrivateMode(state),
     onToggleBookmark: () => toggleBookmarkForActiveTab(state),
     getSearchUrl: () => searchEngineById(currentSettings().searchEngine).searchUrl,
-    getStartPageQuery: () => ({
-      accent: currentSettings().accentColor,
-      search: searchEngineById(currentSettings().searchEngine).searchUrl,
-    }),
+    getStartPageQuery: () => {
+      const wallpaperPath = settings?.wallpaperPath();
+      return {
+        accent: currentSettings().accentColor,
+        search: searchEngineById(currentSettings().searchEngine).searchUrl,
+        wallpaper: wallpaperPath ? pathToFileURL(wallpaperPath).toString() : '',
+      };
+    },
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
     zoomStore: zoomStore ?? undefined,
@@ -592,6 +597,7 @@ function currentSettings(): Settings {
       toolbarPosition: 'top',
       tabStripPosition: 'top',
       bookmarksDisplay: 'panel',
+      wallpaper: null,
     }
   );
 }
@@ -817,6 +823,16 @@ function registerIpc(): void {
   });
   ipcMain.handle('settings:remove-font', () => {
     const values = settings?.removeFont();
+    broadcastSettings();
+    return values;
+  });
+  ipcMain.handle('settings:upload-wallpaper', (_event, name: string, data: ArrayBuffer) => {
+    const values = settings?.saveWallpaper(name, new Uint8Array(data));
+    broadcastSettings();
+    return values;
+  });
+  ipcMain.handle('settings:remove-wallpaper', () => {
+    const values = settings?.removeWallpaper();
     broadcastSettings();
     return values;
   });

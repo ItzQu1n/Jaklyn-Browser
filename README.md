@@ -36,6 +36,7 @@ click **More info** → **Run anyway**.
 - **Bookmarks** - star any page (toolbar or `Ctrl+D`); shown in the bookmarks panel, a bar under the address bar, or both (setting)
 - **Private mode** - `Ctrl+Shift+N` (or the menu) switches the current window into an incognito-style session; nothing it does is written to history and the session is wiped when you switch back
 - **History** - every visit recorded and persisted, with search and clear-all
+- **Wallpaper** - set a static image, GIF or MP4/WebM video as the new-tab background (Settings → Appearance)
 - **Clear browsing data** - wipe history, cookies/site data, cache and the downloads list from a panel in the menu
 - **Right-click menu** - spelling suggestions and add-to-dictionary, undo/cut/copy/paste on inputs, copy selection, link and media actions, back/forward/reload, inspect element
 - **Media pop-out** - hover a video for a pop-out button (or use the toolbar button) to send it to Picture-in-Picture

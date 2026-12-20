@@ -254,6 +254,24 @@ async function menuPanelTest() {
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
 }
 
+async function startPageWallpaperTest() {
+  const html = fs.readFileSync(path.join(root, 'dist/renderer/start.html'), 'utf8');
+  const imageDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?wallpaper=file%3A%2F%2F%2Ftmp%2Fwall.png&accent=%23ff0000&search=https%3A%2F%2Fduckduckgo.com%2F%3Fq%3D',
+  });
+  const imageBody = imageDom.window.document.body;
+  check('start page: image wallpaper applied', imageBody.style.backgroundImage.includes('/tmp/wall.png'), imageBody.style.backgroundImage);
+  check('start page: shade added', !!imageBody.querySelector('.wallpaper-shade'));
+
+  const videoDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?wallpaper=file%3A%2F%2F%2Ftmp%2Fwall.mp4',
+  });
+  const video = videoDom.window.document.querySelector('video.wallpaper');
+  check('start page: video wallpaper element', !!video && video.src.endsWith('/tmp/wall.mp4'), video ? video.src : 'none');
+}
+
 async function bookmarksBarTest() {
   const { doc } = makeDom('index.html', () => new Proxy({}, {
     get: (_t, name) => (...args) => {
@@ -547,6 +565,16 @@ async function settingsPanelTest() {
       settings = { ...settings, fontFamily: 'system', customFontName: null };
       return Promise.resolve(settings);
     },
+    uploadWallpaper: (name, data) => {
+      calls.push(['uploadWallpaper', name, data.byteLength]);
+      settings = { ...settings, wallpaper: 'wallpaper.png' };
+      return Promise.resolve(settings);
+    },
+    removeWallpaper: () => {
+      calls.push(['removeWallpaper']);
+      settings = { ...settings, wallpaper: null };
+      return Promise.resolve(settings);
+    },
     setOpenPanel: () => Promise.resolve(),
   }));
 
@@ -614,6 +642,20 @@ async function settingsPanelTest() {
   doc.getElementById('remove-font').click();
   await tick();
   check('settings: remove font', calls.some((c) => c[0] === 'removeCustomFont'));
+
+  const wallpaperUpload = doc.getElementById('wallpaper-upload');
+  const wallpaperFile = new window.File([new Uint8Array([1, 2, 3])], 'wp.png');
+  if (!wallpaperFile.arrayBuffer) wallpaperFile.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer);
+  Object.defineProperty(wallpaperUpload, 'files', { value: [wallpaperFile], configurable: true });
+  wallpaperUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: wallpaper upload sent', calls.some((c) => c[0] === 'uploadWallpaper' && c[1] === 'wp.png' && c[2] === 3));
+  check('settings: wallpaper name shown', doc.getElementById('wallpaper-name').textContent === 'wallpaper.png');
+  check('settings: remove wallpaper enabled', !doc.getElementById('remove-wallpaper').disabled);
+
+  doc.getElementById('remove-wallpaper').click();
+  await tick();
+  check('settings: remove wallpaper', calls.some((c) => c[0] === 'removeWallpaper'));
 }
 
 function historyStoreTest() {
@@ -731,6 +773,21 @@ function settingsStoreTest() {
 
   reloaded.removeFont();
   check('settings store: font removed', new SettingsStore().get().customFontName === null);
+
+  reloaded.saveWallpaper('wall.png', new Uint8Array([9, 9]));
+  check('settings store: wallpaper saved', new SettingsStore().get().wallpaper === 'wallpaper.png');
+  check('settings store: wallpaper path', !!new SettingsStore().wallpaperPath());
+  assertWallpaperTypeRejected: {
+    let rejected = false;
+    try {
+      new SettingsStore().saveWallpaper('evil.exe', new Uint8Array([1]));
+    } catch {
+      rejected = true;
+    }
+    check('settings store: wallpaper type validated', rejected);
+  }
+  new SettingsStore().removeWallpaper();
+  check('settings store: wallpaper removed', new SettingsStore().get().wallpaper === null);
   fs.rmSync(userData, { recursive: true, force: true });
 }
 
@@ -796,6 +853,7 @@ function preloadSafetyTest() {
   await menuPanelTest();
   await extensionsPanelTest();
   await bookmarksBarTest();
+  await startPageWallpaperTest();
   await clearDataPanelTest();
   await tabClosedToastTest();
   await downloadsPanelTest();
