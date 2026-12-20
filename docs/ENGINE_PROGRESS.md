@@ -15,9 +15,9 @@ Build workspace (this machine): `~/electron-src` (Chromium checkout), `~/electro
 | 4 | Hooks (clang, PGO profiles, toolchain) | DONE |
 | 5 | Build sysroot without sudo | DONE |
 | 6 | `gn gen` succeeds | DONE |
-| 7 | First stock build compiles and links | IN PROGRESS |
-| 8 | Built `electron` binary runs (`--version`) | PENDING |
-| 9 | Existing headless test harness passes on it | PENDING |
+| 7 | First stock build compiles and links | DONE |
+| 8 | Built `electron` binary runs (`--version`) | DONE |
+| 9 | Existing headless test harness passes on it | DONE |
 | 10 | Reproducible build script (one command) | PENDING |
 | 11 | First Jaklyn patch on `jaklyn` branch | PENDING |
 | 12 | Patch proven by a test that fails on stock | PENDING |
@@ -61,3 +61,4 @@ export PKG_CONFIG_PATH=$SYSROOT/usr/lib64/pkgconfig:$SYSROOT/usr/share/pkgconfig
 
 - 2026-12-19: milestones 1-6 complete; first build started; six environment issues fixed; build resumed with ~20,000 objects compiled.
 - 2026-12-19: build ~76% complete (9,002 build steps remaining), no failures. Phone notification sent at the 75% mark; watcher re-armed for the final link.
+- 2026-12-19: build finished. `out/Release/electron` (282 MB) runs (reports v0.0.0-no-git-tag-found since tags were not fetched). The full browser harness passes on it: 56/56 checks. Milestones 7-9 complete.
