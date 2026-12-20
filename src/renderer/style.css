@@ -11,6 +11,7 @@
   --tabs-h: 36px;
   --tools-h: 50px;
   --tabs-w: 200px;
+  --bar-h: 30px;
 }
 
 * {
@@ -61,6 +62,79 @@ body.tabs-left.toolbar-bottom {
   grid-template-areas:
     'tabs page'
     'tools tools';
+}
+
+/* Bookmarks bar: one extra row next to the toolbar. */
+
+body.bookmarks-bar {
+  grid-template-rows: var(--tabs-h) var(--tools-h) var(--bar-h) 1fr;
+  grid-template-areas:
+    'tabs'
+    'tools'
+    'bar'
+    'page';
+}
+
+body.bookmarks-bar.toolbar-bottom {
+  grid-template-rows: var(--tabs-h) 1fr var(--tools-h) var(--bar-h);
+  grid-template-areas:
+    'tabs'
+    'page'
+    'tools'
+    'bar';
+}
+
+body.tabs-left.bookmarks-bar {
+  grid-template-columns: var(--tabs-w) 1fr;
+  grid-template-rows: var(--tools-h) var(--bar-h) 1fr;
+  grid-template-areas:
+    'tools tools'
+    'bar bar'
+    'tabs page';
+}
+
+body.tabs-left.toolbar-bottom.bookmarks-bar {
+  grid-template-columns: var(--tabs-w) 1fr;
+  grid-template-rows: 1fr var(--tools-h) var(--bar-h);
+  grid-template-areas:
+    'tabs page'
+    'tools tools'
+    'bar bar';
+}
+
+#bookmarks-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+}
+
+#bookmarks-bar.hidden {
+  display: none;
+}
+
+.bm-item {
+  flex: 0 0 auto;
+  max-width: 180px;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 5px;
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bm-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 button {

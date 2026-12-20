@@ -134,15 +134,24 @@ async function main() {
     return false;
   };
 
-  check('chrome UI loaded', (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === 1);
+  check(
+    'chrome UI loaded',
+    await waitFor(async () => (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === 1),
+  );
   check(
     'start page tab title',
-    (await chrome.executeJavaScript('document.querySelector(".tab .title")?.textContent')) === 'New Tab',
+    await waitFor(
+      async () => (await chrome.executeJavaScript('document.querySelector(".tab .title")?.textContent')) === 'New Tab',
+    ),
   );
 
-  const startTabView = win.contentView.children.find(
-    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
-  );
+  let startTabView = null;
+  await waitFor(async () => {
+    startTabView = win.contentView.children.find(
+      (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+    );
+    return !!startTabView;
+  });
   const scriptDisplay = startTabView
     ? await startTabView.webContents.executeJavaScript(
         'getComputedStyle(document.querySelector("script")).display',
@@ -179,6 +188,14 @@ async function main() {
   const activeTabView = win.contentView.children.find(
     (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
   );
+
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'bar' })");
+  await sleep(800);
+  const barBounds = activeTabView.getBounds();
+  check('bookmarks bar insets the page', barBounds.y === 116, JSON.stringify(barBounds));
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'panel' })");
+  await sleep(500);
+
 
   // Right-click inside a page opens the standard context menu.
   lastMenuTemplate = null;
@@ -406,6 +423,11 @@ async function main() {
     );
     check('bookmarks panel lists bookmarked page', urls.includes('example.com'), urls);
   }
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'bar' })");
+  await sleep(800);
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'panel' })");
+  await sleep(500);
+
   await chrome.executeJavaScript('window.jaklyn.removeBookmark("https://example.com/")');
 
   // Extensions: install the fixture through the real IPC, see it, remove it.

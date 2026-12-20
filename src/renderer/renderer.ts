@@ -22,7 +22,27 @@ const els = {
   menuBtn: $<HTMLButtonElement>('menu-btn'),
   toast: $<HTMLDivElement>('toast'),
   toastUndo: $<HTMLButtonElement>('toast-undo'),
+  bookmarksBar: $<HTMLDivElement>('bookmarks-bar'),
 };
+
+let bookmarksDisplay: BookmarkDisplay = 'panel';
+
+function updateBookmarksBar(): void {
+  const visible = bookmarksDisplay !== 'panel' && bookmarks.length > 0;
+  document.body.classList.toggle('bookmarks-bar', visible);
+  els.bookmarksBar.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  els.bookmarksBar.replaceChildren();
+  for (const bookmark of bookmarks) {
+    const item = document.createElement('button');
+    item.className = 'bm-item';
+    item.textContent = bookmark.title || bookmark.url;
+    item.title = bookmark.url;
+    item.addEventListener('click', () => void api.navigate(bookmark.url));
+    els.bookmarksBar.append(item);
+  }
+}
 
 let toastTimer: number | null = null;
 
@@ -360,6 +380,7 @@ api.onSettings((values) => {
 api.onBookmarks((entries) => {
   bookmarks = entries;
   renderToolbar();
+  updateBookmarksBar();
 });
 
 api.onExtensions(() => {
@@ -375,6 +396,7 @@ api.onTabClosed(() => showTabClosedToast());
 void api.getInitState().then((state) => {
   bookmarks = state.bookmarks ?? [];
   applyState(state);
+  updateBookmarksBar();
 });
 
 void api.getSettings().then((values) => {
@@ -402,6 +424,9 @@ function applySettings(values: Settings): void {
 
   document.body.classList.toggle('toolbar-bottom', values.toolbarPosition === 'bottom');
   document.body.classList.toggle('tabs-left', values.tabStripPosition === 'left');
+
+  bookmarksDisplay = values.bookmarksDisplay ?? 'panel';
+  updateBookmarksBar();
 
   if (values.fontFamily === 'custom') {
     document.body.style.fontFamily = "'JaklynCustom', system-ui, sans-serif";
