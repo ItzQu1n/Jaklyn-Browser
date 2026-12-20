@@ -4,6 +4,9 @@
 export const TAB_STRIP_HEIGHT = 36;
 export const TOOLBAR_HEIGHT = 50;
 export const TAB_STRIP_WIDTH = 200;
+export const BOOKMARKS_BAR_HEIGHT = 30;
+
+export type BookmarkDisplay = 'panel' | 'bar' | 'both';
 
 export type ToolbarPosition = 'top' | 'bottom';
 export type TabStripPosition = 'top' | 'left';
@@ -11,6 +14,8 @@ export type TabStripPosition = 'top' | 'left';
 export interface ChromeLayout {
   toolbarPosition: ToolbarPosition;
   tabStripPosition: TabStripPosition;
+  /** Whether the bookmarks bar is shown under the address bar. */
+  bookmarksBar?: boolean;
 }
 
 /** Space the browser chrome takes around the page area. */
@@ -22,9 +27,10 @@ export function chromeInsets(layout: ChromeLayout): {
 } {
   const tabsLeft = layout.tabStripPosition === 'left';
   const toolbarTop = layout.toolbarPosition === 'top';
+  const bar = layout.bookmarksBar ? BOOKMARKS_BAR_HEIGHT : 0;
   return {
-    top: (tabsLeft ? 0 : TAB_STRIP_HEIGHT) + (toolbarTop ? TOOLBAR_HEIGHT : 0),
-    bottom: toolbarTop ? 0 : TOOLBAR_HEIGHT,
+    top: (tabsLeft ? 0 : TAB_STRIP_HEIGHT) + (toolbarTop ? TOOLBAR_HEIGHT + bar : 0),
+    bottom: toolbarTop ? 0 : TOOLBAR_HEIGHT + bar,
     left: tabsLeft ? TAB_STRIP_WIDTH : 0,
     right: 0,
   };
@@ -131,6 +137,8 @@ export interface Settings {
   toolbarPosition: ToolbarPosition;
   /** Whether tabs are a horizontal strip on top or a vertical strip on the left. */
   tabStripPosition: TabStripPosition;
+  /** Where bookmarks are shown: the panel, the bar under the address bar, or both. */
+  bookmarksDisplay: BookmarkDisplay;
 }
 
 export interface CustomFont {

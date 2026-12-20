@@ -27,6 +27,7 @@
     searchEngine: 'duckduckgo',
     toolbarPosition: 'top' as ToolbarPosition,
     tabStripPosition: 'top' as TabStripPosition,
+    bookmarksDisplay: 'panel' as BookmarkDisplay,
   };
 
   let settings: Settings;
@@ -46,6 +47,7 @@
     searchEngine: $<HTMLSelectElement>('search-engine'),
     toolbarPosition: $<HTMLSelectElement>('toolbar-position'),
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
+    bookmarkDisplay: $<HTMLSelectElement>('bookmark-display'),
     reset: $<HTMLButtonElement>('reset'),
   };
 
@@ -84,6 +86,7 @@
     els.removeFont.disabled = !settings.customFontName;
     els.toolbarPosition.value = settings.toolbarPosition;
     els.tabStripPosition.value = settings.tabStripPosition;
+    els.bookmarkDisplay.value = settings.bookmarksDisplay;
     buildFontOptions();
     buildSearchEngineOptions();
     document.documentElement.style.setProperty('--accent', settings.accentColor);
@@ -116,6 +119,9 @@
   els.tabStripPosition.addEventListener('change', () =>
     queueUpdate({ tabStripPosition: els.tabStripPosition.value as TabStripPosition }),
   );
+  els.bookmarkDisplay.addEventListener('change', () =>
+    queueUpdate({ bookmarksDisplay: els.bookmarkDisplay.value as BookmarkDisplay }),
+  );
 
   els.upload.addEventListener('change', () => {
     const file = els.upload.files?.[0];
@@ -137,6 +143,17 @@
   });
 
   els.reset.addEventListener('click', () => queueUpdate(DEFAULTS));
+
+  // Settings tabs
+  const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn')];
+  for (const button of tabButtons) {
+    button.addEventListener('click', () => {
+      for (const other of tabButtons) other.classList.toggle('active', other === button);
+      for (const section of document.querySelectorAll<HTMLElement>('[data-tab-content]')) {
+        section.classList.toggle('active', section.dataset.tabContent === button.dataset.tab);
+      }
+    });
+  }
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void api.setOpenPanel('none');

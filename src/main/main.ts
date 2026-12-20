@@ -591,13 +591,18 @@ function currentSettings(): Settings {
       searchEngine: 'duckduckgo',
       toolbarPosition: 'top',
       tabStripPosition: 'top',
+      bookmarksDisplay: 'panel',
     }
   );
 }
 
 function chromeLayout(): ChromeLayout {
   const values = currentSettings();
-  return { toolbarPosition: values.toolbarPosition, tabStripPosition: values.tabStripPosition };
+  return {
+    toolbarPosition: values.toolbarPosition,
+    tabStripPosition: values.tabStripPosition,
+    bookmarksBar: values.bookmarksDisplay !== 'panel' && (bookmarks?.list().length ?? 0) > 0,
+  };
 }
 
 function broadcastSettings(): void {
@@ -624,6 +629,9 @@ function broadcastBookmarks(): void {
   for (const state of windows) {
     state.win.webContents.send('bookmarks:update', entries);
     state.panelView.webContents.send('bookmarks:update', entries);
+    // The bookmarks bar changes the page area.
+    state.tabs.layout();
+    layoutPanel(state);
   }
 }
 

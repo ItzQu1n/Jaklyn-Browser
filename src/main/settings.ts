@@ -17,6 +17,7 @@ const DEFAULTS: Settings = {
   searchEngine: DEFAULT_SEARCH_ENGINE.id,
   toolbarPosition: 'top',
   tabStripPosition: 'top',
+  bookmarksDisplay: 'panel',
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -67,6 +68,9 @@ export class SettingsStore {
         if (raw.tabStripPosition === 'top' || raw.tabStripPosition === 'left') {
           this.values.tabStripPosition = raw.tabStripPosition;
         }
+        if (['panel', 'bar', 'both'].includes(raw.bookmarksDisplay as string)) {
+          this.values.bookmarksDisplay = raw.bookmarksDisplay as 'panel' | 'bar' | 'both';
+        }
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -96,6 +100,7 @@ export class SettingsStore {
       searchEngine: this.values.searchEngine,
       toolbarPosition: this.values.toolbarPosition,
       tabStripPosition: this.values.tabStripPosition,
+      bookmarksDisplay: this.values.bookmarksDisplay,
     };
   }
 
@@ -119,6 +124,9 @@ export class SettingsStore {
     }
     if (patch.tabStripPosition === 'top' || patch.tabStripPosition === 'left') {
       this.values.tabStripPosition = patch.tabStripPosition;
+    }
+    if (patch.bookmarksDisplay === 'panel' || patch.bookmarksDisplay === 'bar' || patch.bookmarksDisplay === 'both') {
+      this.values.bookmarksDisplay = patch.bookmarksDisplay;
     }
     this.save();
     return this.get();

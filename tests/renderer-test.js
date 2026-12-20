@@ -32,6 +32,7 @@ const defaultSettings = {
   searchEngine: 'duckduckgo',
   toolbarPosition: 'top',
   tabStripPosition: 'top',
+  bookmarksDisplay: 'panel',
 };
 
 const completed = { id: '1', filename: 'done.zip', url: 'https://x/done.zip', savePath: '/dl/done.zip', totalBytes: 100, receivedBytes: 100, state: 'completed', paused: false };
@@ -251,6 +252,33 @@ async function menuPanelTest() {
   calls.length = 0;
   clickAction('settings');
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
+}
+
+async function bookmarksBarTest() {
+  const { doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [],
+          groups: [],
+          activeId: null,
+          downloads: [],
+          bookmarks: [{ url: 'https://example.com/', title: 'Example', addedAt: 1 }],
+        });
+      }
+      if (name === 'getSettings') return Promise.resolve({ ...defaultSettings, bookmarksDisplay: 'bar' });
+      if (name === 'isPrivateMode') return Promise.resolve(false);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  check(
+    'bookmarks bar shown when enabled',
+    doc.body.classList.contains('bookmarks-bar') && doc.querySelectorAll('.bm-item').length === 1,
+  );
+  check('bookmarks bar item title', doc.querySelector('.bm-item').textContent === 'Example');
 }
 
 async function clearDataPanelTest() {
@@ -559,6 +587,20 @@ async function settingsPanelTest() {
   await tick(300);
   check('settings: tab strip position saved', calls.some((c) => c[0] === 'updateSettings' && c[1].tabStripPosition === 'left'));
 
+  const layoutTab = doc.querySelector('.tab-btn[data-tab="layout"]');
+  layoutTab.click();
+  check(
+    'settings: tabs switch sections',
+    doc.querySelector('[data-tab-content="layout"]').classList.contains('active') &&
+      !doc.querySelector('[data-tab-content="appearance"]').classList.contains('active'),
+  );
+
+  const bookmarkDisplay = doc.getElementById('bookmark-display');
+  bookmarkDisplay.value = 'both';
+  bookmarkDisplay.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: bookmark display saved', calls.some((c) => c[0] === 'updateSettings' && c[1].bookmarksDisplay === 'both'));
+
   const upload = doc.getElementById('font-upload');
   const file = new window.File([new Uint8Array([1, 2, 3, 4])], 'MyFont.ttf');
   if (!file.arrayBuffer) file.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3, 4]).buffer);
@@ -673,6 +715,11 @@ function settingsStoreTest() {
   store.update({ toolbarPosition: 'middle', tabStripPosition: 'right' });
   check('settings store: layout validated', store.get().toolbarPosition === 'bottom' && store.get().tabStripPosition === 'left');
 
+  check('settings store: bookmarks display default', store.get().bookmarksDisplay === 'panel');
+  store.update({ bookmarksDisplay: 'both' });
+  store.update({ bookmarksDisplay: 'nope' });
+  check('settings store: bookmarks display validated', store.get().bookmarksDisplay === 'both');
+
   store.saveFont('MyFont.ttf', new Uint8Array([1, 2, 3]));
   check('settings store: uploaded font becomes active', store.get().fontFamily === 'custom' && store.get().customFontName === 'MyFont.ttf');
   check('settings store: font data URL served', store.getFont()?.dataUrl.startsWith('data:font/ttf;base64,'));
@@ -728,6 +775,8 @@ function layoutTest() {
   check('layout: left tabs insets', left.top === 50 && left.left === 200 && left.bottom === 0);
   const both = chromeInsets({ toolbarPosition: 'bottom', tabStripPosition: 'left' });
   check('layout: left tabs + bottom toolbar', both.top === 0 && both.bottom === 50 && both.left === 200);
+  const withBar = chromeInsets({ toolbarPosition: 'top', tabStripPosition: 'top', bookmarksBar: true });
+  check('layout: bookmarks bar adds a row', withBar.top === 116, String(withBar.top));
 }
 
 function preloadSafetyTest() {
@@ -746,6 +795,7 @@ function preloadSafetyTest() {
   await tabGroupsTest();
   await menuPanelTest();
   await extensionsPanelTest();
+  await bookmarksBarTest();
   await clearDataPanelTest();
   await tabClosedToastTest();
   await downloadsPanelTest();
