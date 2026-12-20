@@ -591,6 +591,14 @@ async function main() {
     check('menu panel resized', menuPanel.getBounds().width === 300, JSON.stringify(menuPanel.getBounds()));
   }
 
+  // Clear browsing data through the real IPC.
+  await chrome.executeJavaScript(
+    "window.jaklyn.clearBrowsingData({ history: true, cookies: false, cache: false, downloads: false })",
+  );
+  await sleep(500);
+  const historyAfterClear = await chrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
+  check('clear browsing data wipes history', historyAfterClear === 0, String(historyAfterClear));
+
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');
   app.exit(failed ? 1 : 0);

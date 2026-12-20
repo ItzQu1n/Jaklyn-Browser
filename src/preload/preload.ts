@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   BookmarkEntry,
+  ClearDataOptions,
   CustomFont,
   DownloadState,
   FindResult,
@@ -42,6 +43,8 @@ const api: JaklynApi = {
   getDownloads: () => ipcRenderer.invoke('downloads:get') as Promise<DownloadState[]>,
   getHistory: () => ipcRenderer.invoke('history:get') as Promise<HistoryEntry[]>,
   clearHistory: () => ipcRenderer.invoke('history:clear') as Promise<void>,
+  clearBrowsingData: (options: ClearDataOptions) =>
+    ipcRenderer.invoke('data:clear', options) as Promise<void>,
   getBookmarks: () => ipcRenderer.invoke('bookmarks:get') as Promise<BookmarkEntry[]>,
   toggleBookmark: (url: string, title: string) =>
     ipcRenderer.invoke('bookmarks:toggle', url, title) as Promise<BookmarkEntry[]>,

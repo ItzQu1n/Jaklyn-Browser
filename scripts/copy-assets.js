@@ -16,6 +16,7 @@ for (const file of [
   'find.html',
   'menu.html',
   'extensions.html',
+  'cleardata.html',
   'style.css',
 ]) {
   fs.copyFileSync(path.join(src, file), path.join(dest, file));

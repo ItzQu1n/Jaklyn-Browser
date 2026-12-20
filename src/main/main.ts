@@ -20,6 +20,9 @@ import {
   BOOKMARKS_PANEL_WIDTH,
   chromeInsets,
   ChromeLayout,
+  CLEAR_DATA_PANEL_HEIGHT,
+  CLEAR_DATA_PANEL_WIDTH,
+  ClearDataOptions,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
   EXTENSIONS_PANEL_HEIGHT,
@@ -90,6 +93,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   menu: 'menu.html',
   extensions: 'extensions.html',
   'extension-popup': 'extensions.html',
+  cleardata: 'cleardata.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -101,6 +105,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   menu: { width: MENU_PANEL_WIDTH, height: MENU_PANEL_HEIGHT },
   extensions: { width: EXTENSIONS_PANEL_WIDTH, height: EXTENSIONS_PANEL_HEIGHT },
   'extension-popup': { width: EXTENSION_POPUP_WIDTH, height: EXTENSION_POPUP_HEIGHT },
+  cleardata: { width: CLEAR_DATA_PANEL_WIDTH, height: CLEAR_DATA_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -715,6 +720,22 @@ function registerIpc(): void {
 
   ipcMain.handle('history:get', () => history?.list() ?? []);
   ipcMain.handle('history:clear', () => history?.clear());
+  ipcMain.handle('data:clear', async (_event, options: ClearDataOptions) => {
+    if (options?.history) history?.clear();
+    if (options?.downloads) {
+      normalDownloads?.clearEntries();
+      privateDownloads?.clearEntries();
+    }
+    if (options?.cookies || options?.cache) {
+      const sessions = [session.defaultSession, privateSession].filter(
+        (entry): entry is Session => !!entry,
+      );
+      for (const entry of sessions) {
+        if (options.cookies) await entry.clearStorageData();
+        if (options.cache) await entry.clearCache();
+      }
+    }
+  });
 
   ipcMain.handle('bookmarks:get', () => bookmarks?.list() ?? []);
   ipcMain.handle('bookmarks:toggle', (_event, url: string, title: string) => {

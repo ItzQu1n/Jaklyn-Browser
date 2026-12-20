@@ -16,11 +16,12 @@
     'zoom-out': () => void api.zoomOut(),
     'zoom-reset': () => void api.zoomReset(),
     fullscreen: () => void api.toggleFullscreen(),
+    'clear-data': () => void api.setOpenPanel('cleardata'),
     settings: () => void api.setOpenPanel('settings'),
   };
 
   // These switch the panel to another page themselves, so the menu must not close after.
-  const switchesPanel = new Set(['bookmarks', 'history', 'downloads', 'find', 'settings', 'extensions']);
+  const switchesPanel = new Set(['bookmarks', 'history', 'downloads', 'find', 'settings', 'extensions', 'clear-data']);
 
   for (const item of document.querySelectorAll<HTMLButtonElement>('.menu-item')) {
     item.addEventListener('click', () => {

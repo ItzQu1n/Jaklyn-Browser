@@ -237,6 +237,10 @@ async function menuPanelTest() {
   check('menu: extensions switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
 
   calls.length = 0;
+  clickAction('clear-data');
+  check('menu: clear data switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'cleardata'));
+
+  calls.length = 0;
   clickAction('toggle-private');
   check('menu: private mode toggle', calls.some((c) => c[0] === 'togglePrivateMode'));
 
@@ -247,6 +251,30 @@ async function menuPanelTest() {
   calls.length = 0;
   clickAction('settings');
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
+}
+
+async function clearDataPanelTest() {
+  const { window, doc, calls } = makeDom('cleardata.html', (calls) => ({
+    clearBrowsingData: (options) => { calls.push(['clearBrowsingData', options]); return Promise.resolve(); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+  }));
+
+  const click = () => doc.getElementById('clear').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+
+  for (const id of ['history', 'cookies', 'cache', 'downloads']) doc.getElementById(id).checked = false;
+  click();
+  check('clear data: nothing selected is explained', doc.getElementById('status').textContent === 'Nothing selected.');
+
+  doc.getElementById('history').checked = true;
+  doc.getElementById('cache').checked = true;
+  click();
+  await tick();
+  const call = calls.find((c) => c[0] === 'clearBrowsingData');
+  check(
+    'clear data: selected options sent',
+    !!call && call[1].history === true && call[1].cache === true && call[1].cookies === false && call[1].downloads === false,
+  );
+  check('clear data: status updated', doc.getElementById('status').textContent === 'Browsing data cleared.');
 }
 
 async function tabClosedToastTest() {
@@ -718,6 +746,7 @@ function preloadSafetyTest() {
   await tabGroupsTest();
   await menuPanelTest();
   await extensionsPanelTest();
+  await clearDataPanelTest();
   await tabClosedToastTest();
   await downloadsPanelTest();
   await historyPanelTest();
