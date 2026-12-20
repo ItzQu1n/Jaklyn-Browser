@@ -1,0 +1,62 @@
+# Jaklyn Engine - Progress Toward an Electron We Control
+
+Status document for the custom Electron runtime. Updated as milestones land.
+
+Repo: [ItzQu1n/jaklyn-electron](https://github.com/ItzQu1n/jaklyn-electron) (Electron v33.4.11, `jaklyn` branch)
+Build workspace (this machine): `~/electron-src` (Chromium checkout), `~/electron-build` (sysroot, RPMs, `env.sh`), `~/depot_tools`.
+
+## Milestones
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Own repo with Electron source + history | DONE |
+| 2 | depot_tools + gclient configured | DONE |
+| 3 | Source sync (~114 GB) | DONE |
+| 4 | Hooks (clang, PGO profiles, toolchain) | DONE |
+| 5 | Build sysroot without sudo | DONE |
+| 6 | `gn gen` succeeds | DONE |
+| 7 | First stock build compiles and links | IN PROGRESS |
+| 8 | Built `electron` binary runs (`--version`) | PENDING |
+| 9 | Existing headless test harness passes on it | PENDING |
+| 10 | Reproducible build script (one command) | PENDING |
+| 11 | First Jaklyn patch on `jaklyn` branch | PENDING |
+| 12 | Patch proven by a test that fails on stock | PENDING |
+| 13 | Browser packaged with the custom runtime (`electronDist`) | PENDING |
+| 14 | AppImage shipped with the custom runtime | PENDING |
+
+## Environment fixes needed so far
+
+Recorded because a resync or a new machine will need them again.
+
+1. **Sysroot integration** - Chromium's build rebases absolute `-I`/`-L` paths onto its Debian bullseye sysroot, so Fedora `-devel` RPMs are merged into `src/build/linux/debian_bullseye_amd64-sysroot` with **no-clobber** (`cp -an`), never replacing Debian's libc headers.
+2. **Pristine sysroot** - restore with `python3 build/linux/sysroot_scripts/install-sysroot.py --arch=amd64` if it gets polluted.
+3. **No Fedora libs that shadow Debian's** - remove anything from the sysroot's `usr/lib64` whose name also exists under `usr/lib/x86_64-linux-gnu` / `lib/x86_64-linux-gnu` (e.g. `libm.so` linker scripts).
+4. **Normalize `.pc` prefixes** - `sed -i -E 's|^prefix=.*|prefix=/usr|'` for all sysroot `.pc` files (they used `${pcfiledir}`-relative prefixes).
+5. **gperf** - available only in the sysroot, so `$SYSROOT/usr/bin` is appended to `PATH`.
+6. **gperf fallthrough patch** (Chromium source, not in git): newer gperf emits its own `[[fallthrough]]` block, and `gperf.py` adds another one after `#endif`, which is a hard clang error. Patch in `third_party/blink/renderer/build/scripts/gperf.py` after the `/*FALLTHROUGH*/` replacement:
+
+```python
+# Jaklyn patch: newer gperf versions already emit their own fallthrough
+# annotation, so drop the duplicate that follows the #endif block.
+gperf_output = re.sub(r'(#endif\n)\s*\[\[fallthrough\]\];', r'\1', gperf_output)
+```
+
+## Build configuration
+
+```
+gn gen out/Release --args='import("//electron/build/args/release.gn") symbol_level = 0 blink_symbol_level = 0 use_thin_lto = false treat_warnings_as_errors = false'
+ninja -j 8 -C out/Release electron
+```
+
+`env.sh`:
+
+```sh
+export PATH=/home/sebastianq/depot_tools:/tmp/opencode/toolchain/node/bin:$PATH
+export SYSROOT=/home/sebastianq/electron-build/sysroot
+export PATH=$PATH:$SYSROOT/usr/bin
+export PKG_CONFIG_PATH=$SYSROOT/usr/lib64/pkgconfig:$SYSROOT/usr/share/pkgconfig
+```
+
+## Log
+
+- 2026-12-19: milestones 1-6 complete; first build started; six environment issues fixed; build resumed with ~20,000 objects compiled.
