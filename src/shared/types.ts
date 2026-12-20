@@ -139,6 +139,8 @@ export interface Settings {
   tabStripPosition: TabStripPosition;
   /** Where bookmarks are shown: the panel, the bar under the address bar, or both. */
   bookmarksDisplay: BookmarkDisplay;
+  /** File name of the new-tab wallpaper (image, gif or video) in userData/wallpapers, or null. */
+  wallpaper: string | null;
 }
 
 export interface CustomFont {
@@ -277,6 +279,8 @@ export interface JaklynApi {
   getCustomFont(): Promise<CustomFont | null>;
   uploadFont(name: string, data: ArrayBuffer): Promise<Settings>;
   removeCustomFont(): Promise<Settings>;
+  uploadWallpaper(name: string, data: ArrayBuffer): Promise<Settings>;
+  removeWallpaper(): Promise<Settings>;
   toggleFullscreen(): Promise<void>;
   setOpenPanel(panel: PanelMode): Promise<void>;
   openDownloadedFile(path: string): Promise<void>;

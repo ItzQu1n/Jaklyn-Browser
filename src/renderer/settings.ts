@@ -44,6 +44,9 @@
     upload: $<HTMLInputElement>('font-upload'),
     fontName: $<HTMLSpanElement>('font-name'),
     removeFont: $<HTMLButtonElement>('remove-font'),
+    wallpaperUpload: $<HTMLInputElement>('wallpaper-upload'),
+    wallpaperName: $<HTMLSpanElement>('wallpaper-name'),
+    removeWallpaper: $<HTMLButtonElement>('remove-wallpaper'),
     searchEngine: $<HTMLSelectElement>('search-engine'),
     toolbarPosition: $<HTMLSelectElement>('toolbar-position'),
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
@@ -84,6 +87,8 @@
     els.accent.value = settings.accentColor;
     els.fontName.textContent = settings.customFontName ?? 'No custom font uploaded';
     els.removeFont.disabled = !settings.customFontName;
+    els.wallpaperName.textContent = settings.wallpaper ?? 'No wallpaper';
+    els.removeWallpaper.disabled = !settings.wallpaper;
     els.toolbarPosition.value = settings.toolbarPosition;
     els.tabStripPosition.value = settings.tabStripPosition;
     els.bookmarkDisplay.value = settings.bookmarksDisplay;
@@ -137,6 +142,25 @@
 
   els.removeFont.addEventListener('click', () => {
     void api.removeCustomFont().then((updated) => {
+      settings = updated;
+      render();
+    });
+  });
+
+  els.wallpaperUpload.addEventListener('change', () => {
+    const file = els.wallpaperUpload.files?.[0];
+    if (!file) return;
+    void file.arrayBuffer().then((data) =>
+      api.uploadWallpaper(file.name, data).then((updated) => {
+        settings = updated;
+        els.wallpaperUpload.value = '';
+        render();
+      }),
+    );
+  });
+
+  els.removeWallpaper.addEventListener('click', () => {
+    void api.removeWallpaper().then((updated) => {
       settings = updated;
       render();
     });

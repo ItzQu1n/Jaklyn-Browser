@@ -87,6 +87,9 @@ const api: JaklynApi = {
   uploadFont: (name: string, data: ArrayBuffer) =>
     ipcRenderer.invoke('settings:upload-font', name, data) as Promise<Settings>,
   removeCustomFont: () => ipcRenderer.invoke('settings:remove-font') as Promise<Settings>,
+  uploadWallpaper: (name: string, data: ArrayBuffer) =>
+    ipcRenderer.invoke('settings:upload-wallpaper', name, data) as Promise<Settings>,
+  removeWallpaper: () => ipcRenderer.invoke('settings:remove-wallpaper') as Promise<Settings>,
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen') as Promise<void>,
   setOpenPanel: (panel: PanelMode) =>
     ipcRenderer.invoke('chrome:open-panel', panel) as Promise<void>,
