@@ -575,6 +575,11 @@ async function main() {
   // Private mode: same window switches session on and off.
   check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
 
+  check(
+    'private badge hidden normally',
+    (await chrome.executeJavaScript('getComputedStyle(document.getElementById("private-badge")).display')) === 'none',
+  );
+
   await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
   await sleep(1500);
   check('private mode keeps the same window', createdWindows.length === 1);
@@ -582,6 +587,10 @@ async function main() {
     'private mode marks the UI',
     await chrome.executeJavaScript('document.body.classList.contains("private-window")'),
   );
+  const privateBadgeDisplay = await chrome.executeJavaScript(
+    'getComputedStyle(document.getElementById("private-badge")).display',
+  );
+  check('private badge shown in private mode', privateBadgeDisplay !== 'none', privateBadgeDisplay);
   const privateTab = win.contentView.children.find(
     (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
   );
@@ -598,6 +607,10 @@ async function main() {
   check(
     'private mode off restores normal UI',
     !(await chrome.executeJavaScript('document.body.classList.contains("private-window")')),
+  );
+  check(
+    'private badge hidden after leaving private mode',
+    (await chrome.executeJavaScript('getComputedStyle(document.getElementById("private-badge")).display')) === 'none',
   );
 
   // Only one overlay is shown at a time: opening the menu replaces the extensions panel.

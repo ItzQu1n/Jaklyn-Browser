@@ -425,7 +425,7 @@ body.tabs-left .group-pill {
   height: 18px;
 }
 
-#private-badge {
+body.private-window #private-badge {
   display: inline-flex;
 }
 
@@ -534,7 +534,7 @@ body.tabs-left .group-pill {
   height: 18px;
 }
 
-#private-badge {
+body.tabs-left #private-badge {
   margin: 8px 0 0;
   align-self: flex-start;
 }
