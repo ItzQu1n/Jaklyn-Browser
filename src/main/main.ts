@@ -55,6 +55,7 @@ import {
   parseRegistry,
   resolvePackageUrl,
   verifyPackage,
+  verifyRegistrySignature,
 } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
 import { SessionStore } from './session-store';
@@ -118,6 +119,13 @@ const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
 const REGISTRY_URL =
   'https://raw.githubusercontent.com/ItzQu1n/jaklyn-ext-compat/main/registry/index.json';
 
+// Public half of the registry signing key (the private key stays offline).
+const REGISTRY_PUBLIC_KEY =
+  process.env.JAKLYN_REGISTRY_PUBKEY ||
+  `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAAd64VkmuLmqWK6SJyznxgtlAs7oEm8q94SIgpmW8DiY=
+-----END PUBLIC KEY-----`;
+
 
 async function fetchRegistry(): Promise<{
   baseUrl: string;
@@ -125,7 +133,16 @@ async function fetchRegistry(): Promise<{
 }> {
   const response = await httpsGet(REGISTRY_URL);
   if (!response.ok) throw new Error(`Could not load the extension registry (${response.status})`);
-  const index = parseRegistry(response.body.toString('utf8'));
+  const indexJson = response.body.toString('utf8');
+
+  const signatureResponse = await httpsGet(`${REGISTRY_URL}.sig`);
+  if (!signatureResponse.ok) throw new Error('The extension registry is not signed');
+  const signature = signatureResponse.body.toString('utf8').trim();
+  if (!verifyRegistrySignature(indexJson, signature, REGISTRY_PUBLIC_KEY)) {
+    throw new Error('The extension registry signature is invalid');
+  }
+
+  const index = parseRegistry(indexJson);
   return {
     baseUrl: REGISTRY_URL.slice(0, REGISTRY_URL.lastIndexOf('/') + 1),
     entries: index.extensions,

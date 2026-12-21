@@ -55,6 +55,6 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat#c8e23a50fdd436e9575e1cbdae65bf0117f38170"
+    "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat#5c0eee6f5f93123cf7ae61c0bb662f259043ae53"
   }
 }

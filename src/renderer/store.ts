@@ -78,7 +78,14 @@
 
     const icon = document.createElement('span');
     icon.className = 'icon';
-    icon.textContent = entry.name.slice(0, 1).toUpperCase();
+    if (entry.icon) {
+      const image = document.createElement('img');
+      image.src = entry.icon;
+      image.alt = '';
+      icon.append(image);
+    } else {
+      icon.textContent = entry.name.slice(0, 1).toUpperCase();
+    }
 
     const name = document.createElement('span');
     name.className = 'name';
