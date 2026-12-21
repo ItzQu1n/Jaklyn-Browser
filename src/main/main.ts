@@ -42,6 +42,8 @@ import {
   SEARCH_ENGINES,
   SETTINGS_PANEL_HEIGHT,
   SETTINGS_PANEL_WIDTH,
+  STORE_PANEL_HEIGHT,
+  STORE_PANEL_WIDTH,
   Settings,
   searchEngineById,
 } from '../shared/types';
@@ -95,6 +97,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   extensions: 'extensions.html',
   'extension-popup': 'extensions.html',
   cleardata: 'cleardata.html',
+  store: 'store.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -107,6 +110,7 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   extensions: { width: EXTENSIONS_PANEL_WIDTH, height: EXTENSIONS_PANEL_HEIGHT },
   'extension-popup': { width: EXTENSION_POPUP_WIDTH, height: EXTENSION_POPUP_HEIGHT },
   cleardata: { width: CLEAR_DATA_PANEL_WIDTH, height: CLEAR_DATA_PANEL_HEIGHT },
+  store: { width: STORE_PANEL_WIDTH, height: STORE_PANEL_HEIGHT },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -149,6 +153,9 @@ async function installRegistryExtension(id: string): Promise<ExtensionInfo | und
   const tempFile = path.join(app.getPath('temp'), `jaklyn-ext-${id}-${Date.now()}.zip`);
   fs.writeFileSync(tempFile, data);
   try {
+    // Extension ids are path-derived, so an update must replace the old copy.
+    const existing = extensionManager.list().find((extension) => extension.name === entry.name);
+    if (existing) extensionManager.remove(existing.id);
     return await extensionManager.install(tempFile);
   } finally {
     fs.rmSync(tempFile, { force: true });

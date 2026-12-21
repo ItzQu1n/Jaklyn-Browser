@@ -9,6 +9,7 @@
     history: () => void api.setOpenPanel('history'),
     downloads: () => void api.setOpenPanel('downloads'),
     extensions: () => void api.setOpenPanel('extensions'),
+    store: () => void api.setOpenPanel('store'),
     find: () => void api.openFind(),
     print: () => void api.printPage(),
     'pop-out-media': () => void api.popOutMedia(),
@@ -21,7 +22,7 @@
   };
 
   // These switch the panel to another page themselves, so the menu must not close after.
-  const switchesPanel = new Set(['bookmarks', 'history', 'downloads', 'find', 'settings', 'extensions', 'clear-data']);
+  const switchesPanel = new Set(['bookmarks', 'history', 'downloads', 'find', 'settings', 'extensions', 'clear-data', 'store']);
 
   for (const item of document.querySelectorAll<HTMLButtonElement>('.menu-item')) {
     item.addEventListener('click', () => {

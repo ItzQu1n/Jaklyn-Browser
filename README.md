@@ -42,6 +42,7 @@ click **More info** → **Run anyway**.
 - **Media pop-out** - hover a video for a pop-out button (or use the toolbar button) to send it to Picture-in-Picture
 - **Fullscreen** - `F11`, including HTML5 fullscreen from pages
 - **Settings** - organised in tabs (Appearance / Layout / Search): top bar & accent colors (the accent applies across the chrome, panels and new-tab page), UI font (system fonts or your own uploaded font file), search engine picker (DuckDuckGo, Google, Bing, Brave, Ecosia, Qwant, Startpage, Yahoo), and layout: toolbar on top or bottom, tabs on top or as a left sidebar
+- **Extension store** - browse the registry with search and categories; hosted extensions install with a verified hash and update in place, external ones link to their official release
 - **Extensions** - install unpacked Chromium extensions from a folder, `.zip` or `.crx` (button or drag & drop), with a compatibility report, enable/disable and remove; extensions that declare a toolbar action get an icon in the toolbar whose popup opens in the browser; an "Available extensions" store lists hosted (`native`) and linked (`external`) extensions from the [jaklyn-ext-compat registry](https://github.com/ItzQu1n/jaklyn-ext-compat), installing hosted ones with a verified SHA-256; API shims cover notifications and declarativeNetRequest
 - **Dark UI** - favicons, loading spinners and per-tab titles
 

@@ -42,6 +42,7 @@ const registryIndex = {
   extensions: [
     { id: 'fixture-ext', name: 'Fixture Extension', version: '1.0.0', description: 'from registry', source: 'native', license: 'MIT', package: 'packages/fixture.zip', sha256: packageHash },
     { id: 'bad-ext', name: 'Bad Extension', version: '1.0.0', description: 'bad hash', source: 'native', package: 'packages/fixture.zip', sha256: '0'.repeat(64) },
+    { id: 'fixture-ext-new', name: 'Simple Test Extension', version: '1.1.0', description: 'newer build', source: 'native', package: 'packages/fixture.zip', sha256: packageHash },
   ],
 };
 
@@ -527,6 +528,29 @@ async function main() {
   );
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(notifyId)})`);
   await sleep(300);
+
+  // Updating replaces the old copy (extension ids are path-derived).
+  await chrome.executeJavaScript(`window.jaklyn.installRegistryExtension('fixture-ext-new')`);
+  await sleep(700);
+  const afterUpdate = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensions().then((l) => l.filter((e) => e.name === "Simple Test Extension").length)',
+  );
+  check('registry update replaces the old copy', afterUpdate === 1, String(afterUpdate));
+
+  // Store panel lists the registry.
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('store')");
+  await sleep(1200);
+  const storeView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('store.html'),
+  );
+  check('store panel opened', !!storeView);
+  if (storeView) {
+    const storeCards = await waitFor(
+      async () =>
+        (await storeView.webContents.executeJavaScript('document.querySelectorAll(".card").length')) > 0,
+    );
+    check('store panel lists entries', storeCards);
+  }
 
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);

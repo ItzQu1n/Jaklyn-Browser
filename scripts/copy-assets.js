@@ -16,6 +16,7 @@ for (const file of [
   'find.html',
   'menu.html',
   'extensions.html',
+  'store.html',
   'cleardata.html',
   'style.css',
 ]) {

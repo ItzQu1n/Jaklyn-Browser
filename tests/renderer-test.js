@@ -238,6 +238,10 @@ async function menuPanelTest() {
   check('menu: extensions switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
 
   calls.length = 0;
+  clickAction('store');
+  check('menu: store switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'store'));
+
+  calls.length = 0;
   clickAction('clear-data');
   check('menu: clear data switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'cleardata'));
 
@@ -270,6 +274,57 @@ async function startPageWallpaperTest() {
   });
   const video = videoDom.window.document.querySelector('video.wallpaper');
   check('start page: video wallpaper element', !!video && video.src.endsWith('/tmp/wall.mp4'), video ? video.src : 'none');
+}
+
+async function storePanelTest() {
+  const installedInfo = {
+    id: 'ext-1', name: 'Always Dark', version: '1.0.0', enabled: true,
+    report: { manifestVersion: 3, name: 'Always Dark', version: '1.0.0', permissions: [], hostPermissions: [], capabilities: [] },
+  };
+  const entries = [
+    { id: 'always-dark', name: 'Always Dark', version: '1.1.0', description: 'Dark everywhere', source: 'native', license: 'MIT', categories: ['Appearance'], permissions: [], size: 586 },
+    { id: 'hide-shorts', name: 'Hide Shorts', version: '1.0.0', description: 'Hides shorts', source: 'native', license: 'MIT', categories: ['Media'], permissions: [], size: 600 },
+    { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', categories: ['Appearance'], homepage: 'https://x' },
+  ];
+  const { window, doc, calls } = makeDom('store.html', (calls) => ({
+    getExtensionRegistry: () => Promise.resolve(entries),
+    getExtensions: () => Promise.resolve([installedInfo]),
+    onExtensions: () => {},
+    installRegistryExtension: (id) => { calls.push(['installRegistryExtension', id]); return Promise.resolve(installedInfo); },
+    openRegistryExtension: (id) => { calls.push(['openRegistryExtension', id]); return Promise.resolve(); },
+    setOpenPanel: () => Promise.resolve(),
+  }));
+
+  await tick(120);
+  const cards = () => [...doc.querySelectorAll('.card')];
+  const cardFor = (name) => cards().find((c) => c.querySelector('.name').textContent === name);
+  const actionOf = (name) => cardFor(name).querySelector('.action');
+
+  check('store: entries rendered', cards().length === 3);
+  check('store: update offered for installed native', actionOf('Always Dark').textContent === 'Update');
+  check('store: install offered for new native', actionOf('Hide Shorts').textContent === 'Install');
+  check('store: open offered for external', actionOf('Dark Reader').textContent === 'Open');
+  check('store: categories rendered', [...doc.querySelectorAll('.chip')].map((c) => c.textContent).includes('Appearance'));
+
+  const search = doc.getElementById('search');
+  search.value = 'shorts';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('store: search filters', cards().length === 1);
+  search.value = '';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+
+  [...doc.querySelectorAll('.chip')].find((c) => c.textContent === 'Appearance').click();
+  check('store: category filters', cards().length === 2);
+
+  actionOf('Always Dark').click();
+  check('store: update installs', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'always-dark'));
+
+  [...doc.querySelectorAll('.chip')].find((c) => c.textContent === 'All').click();
+  actionOf('Hide Shorts').click();
+  check('store: install installs', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'hide-shorts'));
+
+  actionOf('Dark Reader').click();
+  check('store: external opens', calls.some((c) => c[0] === 'openRegistryExtension' && c[1] === 'dark-reader'));
 }
 
 async function bookmarksBarTest() {
@@ -853,6 +908,7 @@ function preloadSafetyTest() {
   await menuPanelTest();
   await extensionsPanelTest();
   await bookmarksBarTest();
+  await storePanelTest();
   await startPageWallpaperTest();
   await clearDataPanelTest();
   await tabClosedToastTest();
