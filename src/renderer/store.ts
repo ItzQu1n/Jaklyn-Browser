@@ -170,6 +170,10 @@
     render();
   });
 
+  $<HTMLButtonElement>('show-installed').addEventListener('click', () =>
+    void api.setOpenPanel('extensions'),
+  );
+
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void api.setOpenPanel('none');
   });
