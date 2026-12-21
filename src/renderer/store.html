@@ -38,6 +38,16 @@
         font-size: 11px;
         font-weight: 400;
       }
+      header button {
+        font: inherit;
+        color: var(--accent);
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      header button:hover {
+        text-decoration: underline;
+      }
       .controls {
         padding: 8px 10px;
         border-bottom: 1px solid #33363f;
@@ -204,7 +214,10 @@
     </style>
   </head>
   <body>
-    <header><span>Extension store <span id="count"></span></span></header>
+    <header>
+      <span>Extension store <span id="count"></span></span>
+      <button id="show-installed">Installed extensions</button>
+    </header>
     <div class="controls">
       <input id="search" type="text" placeholder="Search extensions" spellcheck="false" autocomplete="off" />
       <div id="categories"></div>

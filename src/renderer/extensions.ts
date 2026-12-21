@@ -3,11 +3,11 @@
   const api = window.jaklyn;
 
   let extensions: ExtensionInfo[] = [];
-  let registry: RegistryEntry[] = [];
 
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
   const els = {
+    browseStore: $<HTMLButtonElement>('browse-store'),
     installFile: $<HTMLButtonElement>('install-file'),
     installFolder: $<HTMLButtonElement>('install-folder'),
     list: $<HTMLDivElement>('list'),
@@ -40,70 +40,6 @@
       extensions = list;
       render();
     });
-  }
-
-  function renderRegistry(): void {
-    els.available.replaceChildren();
-
-    if (registry.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = 'Nothing in the registry.';
-      els.available.append(empty);
-      return;
-    }
-
-    const installedNames = new Set(extensions.map((info) => info.name));
-
-    for (const entry of registry) {
-      const card = document.createElement('div');
-      card.className = 'extension';
-
-      const row = document.createElement('div');
-      row.className = 'row';
-
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = entry.name;
-      name.title = entry.name;
-
-      const tag = document.createElement('span');
-      tag.className = `tag ${entry.source}`;
-      tag.textContent = entry.source;
-
-      const license = document.createElement('span');
-      license.className = 'license';
-      license.textContent = entry.license ?? '';
-
-      const action = document.createElement('button');
-      action.className = 'action';
-      const installed = installedNames.has(entry.name);
-
-      if (installed) {
-        action.textContent = 'Installed';
-        action.disabled = true;
-      } else if (entry.source === 'native') {
-        action.textContent = 'Install';
-        action.addEventListener('click', () =>
-          runInstall(api.installRegistryExtension(entry.id).then((info) => {
-            void refresh();
-            return info;
-          })),
-        );
-      } else {
-        action.textContent = 'Open';
-        action.addEventListener('click', () => void api.openRegistryExtension(entry.id));
-      }
-
-      row.append(name, tag, license, action);
-
-      const description = document.createElement('div');
-      description.className = 'desc';
-      description.textContent = entry.description;
-
-      card.append(row, description);
-      els.available.append(card);
-    }
   }
 
   function statusDot(status: string): HTMLSpanElement {
@@ -179,6 +115,7 @@
     return card;
   }
 
+
   function render(): void {
     els.list.replaceChildren();
 
@@ -191,9 +128,9 @@
       for (const info of extensions) els.list.append(extensionCard(info));
     }
 
-    renderRegistry();
   }
 
+  els.browseStore.addEventListener('click', () => void api.setOpenPanel('store'));
   els.installFile.addEventListener('click', () => runInstall(api.pickExtensionFile()));
   els.installFolder.addEventListener('click', () => runInstall(api.pickExtensionFolder()));
 
@@ -226,11 +163,4 @@
   });
 
   void refresh();
-  void api
-    .getExtensionRegistry()
-    .then((list) => {
-      registry = list;
-      renderRegistry();
-    })
-    .catch((error: Error) => showError(error.message));
 })();

@@ -238,10 +238,6 @@ async function menuPanelTest() {
   check('menu: extensions switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
 
   calls.length = 0;
-  clickAction('store');
-  check('menu: store switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'store'));
-
-  calls.length = 0;
   clickAction('clear-data');
   check('menu: clear data switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'cleardata'));
 
@@ -292,7 +288,7 @@ async function storePanelTest() {
     onExtensions: () => {},
     installRegistryExtension: (id) => { calls.push(['installRegistryExtension', id]); return Promise.resolve(installedInfo); },
     openRegistryExtension: (id) => { calls.push(['openRegistryExtension', id]); return Promise.resolve(); },
-    setOpenPanel: () => Promise.resolve(),
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
   }));
 
   await tick(120);
@@ -305,6 +301,9 @@ async function storePanelTest() {
   check('store: install offered for new native', actionOf('Hide Shorts').textContent === 'Install');
   check('store: open offered for external', actionOf('Dark Reader').textContent === 'Open');
   check('store: categories rendered', [...doc.querySelectorAll('.chip')].map((c) => c.textContent).includes('Appearance'));
+
+  doc.getElementById('show-installed').click();
+  check('store: back to installed', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
 
   const search = doc.getElementById('search');
   search.value = 'shorts';
@@ -547,6 +546,7 @@ async function extensionsPanelTest() {
     pickExtensionFolder: () => { calls.push(['pickExtensionFolder']); return Promise.resolve(null); },
     getFilePath: (file) => '/fake/' + file.name,
     installExtension: (source) => { calls.push(['installExtension', source]); return Promise.resolve(info); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
     getExtensionRegistry: () => Promise.resolve([
       { id: 'always-dark', name: 'Always Dark', version: '1.0.0', description: 'Dark everywhere', source: 'native', license: 'MIT', package: 'packages/always-dark.zip', sha256: 'a'.repeat(64) },
       { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', homepage: 'https://example.com' },
@@ -559,7 +559,6 @@ async function extensionsPanelTest() {
 
   await tick();
   check('extensions: extension listed', doc.querySelectorAll('#list .extension').length === 1);
-  check('extensions: one scroll area holds both sections', doc.querySelectorAll('#scroll #list, #scroll #available').length === 2);
   check('extensions: name shown', doc.querySelector('#list .extension .name').textContent === 'Test Extension');
   check('extensions: compat summary', /1 supported/.test(doc.querySelector('#list .extension .summary').textContent));
 
@@ -576,22 +575,8 @@ async function extensionsPanelTest() {
   doc.getElementById('install-folder').click();
   check('extensions: load folder button', calls.some((c) => c[0] === 'pickExtensionFolder'));
 
-  const registryRows = () => [...doc.querySelectorAll('#available .extension')];
-  const registryRow = (name) => registryRows().find((row) => row.querySelector('.name').textContent === name);
-  check('extensions: registry listed', registryRows().length === 3);
-  check(
-    'extensions: installed external entry marked installed',
-    registryRow('Test Extension').querySelector('.action').textContent === 'Installed' &&
-      registryRow('Test Extension').querySelector('.action').disabled === true,
-  );
-  check('extensions: native tag', registryRow('Always Dark').querySelector('.tag').textContent === 'native');
-  check('extensions: external tag', registryRow('Dark Reader').querySelector('.tag').textContent === 'external');
-
-  registryRow('Always Dark').querySelector('.action').click();
-  check('extensions: registry install', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'always-dark'));
-
-  registryRow('Dark Reader').querySelector('.action').click();
-  check('extensions: external entry opens page', calls.some((c) => c[0] === 'openRegistryExtension' && c[1] === 'dark-reader'));
+  doc.getElementById('browse-store').click();
+  check('extensions: browse store button', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'store'));
 
   const drop = new window.Event('drop', { bubbles: true, cancelable: true });
   const droppedFile = new window.File(['x'], 'ext.zip');
