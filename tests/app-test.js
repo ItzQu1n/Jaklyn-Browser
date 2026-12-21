@@ -47,6 +47,15 @@ const registryIndex = {
 };
 
 // Registry downloads go through Node's https module (see src/main/main.ts).
+// The registry index is signed; the harness uses a throwaway key pair.
+const registryKeyPair = crypto.generateKeyPairSync('ed25519');
+process.env.JAKLYN_REGISTRY_PUBKEY = registryKeyPair.publicKey.export({ type: 'spki', format: 'pem' });
+const registryJson = JSON.stringify(registryIndex);
+const registrySignature = crypto
+  .sign(null, Buffer.from(registryJson), registryKeyPair.privateKey)
+  .toString('base64');
+let tamperIndex = false;
+
 const httpsStub = {
   get: (url, _options, callback) => {
     const target = String(url);
@@ -60,9 +69,14 @@ const httpsStub = {
       if (error) request.emit('error', error);
     };
     setTimeout(() => {
-      if (target.endsWith('index.json')) {
+      if (target.endsWith('index.json.sig')) {
         callback(response);
-        response.emit('data', Buffer.from(JSON.stringify(registryIndex)));
+        response.emit('data', Buffer.from(registrySignature));
+        response.emit('end');
+      } else if (target.endsWith('index.json')) {
+        callback(response);
+        const served = tamperIndex ? registryJson.replace('fixture-ext', 'evil-ext') : registryJson;
+        response.emit('data', Buffer.from(served));
         response.emit('end');
       } else if (target.endsWith('fixture.zip')) {
         callback(response);
@@ -551,6 +565,14 @@ async function main() {
     );
     check('store panel lists entries', storeCards);
   }
+
+  // A tampered index must be rejected by the signature check.
+  tamperIndex = true;
+  const tampered = await chrome.executeJavaScript(
+    `window.jaklyn.getExtensionRegistry().then(() => 'no-error').catch(() => 'rejected')`,
+  );
+  check('registry rejects a bad signature', tampered === 'rejected', tampered);
+  tamperIndex = false;
 
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);

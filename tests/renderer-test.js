@@ -281,6 +281,7 @@ async function storePanelTest() {
     { id: 'always-dark', name: 'Always Dark', version: '1.1.0', description: 'Dark everywhere', source: 'native', license: 'MIT', categories: ['Appearance'], permissions: [], size: 586 },
     { id: 'hide-shorts', name: 'Hide Shorts', version: '1.0.0', description: 'Hides shorts', source: 'native', license: 'MIT', categories: ['Media'], permissions: [], size: 600 },
     { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', categories: ['Appearance'], homepage: 'https://x' },
+    { id: 'icon-ext', name: 'Icon Ext', version: '1.0.0', description: 'Has an icon', source: 'external', license: 'MIT', categories: ['Tools'], homepage: 'https://y', icon: 'data:image/png;base64,AAAA' },
   ];
   const { window, doc, calls } = makeDom('store.html', (calls) => ({
     getExtensionRegistry: () => Promise.resolve(entries),
@@ -296,7 +297,11 @@ async function storePanelTest() {
   const cardFor = (name) => cards().find((c) => c.querySelector('.name').textContent === name);
   const actionOf = (name) => cardFor(name).querySelector('.action');
 
-  check('store: entries rendered', cards().length === 3);
+  check('store: entries rendered', cards().length === 4);
+  check(
+    'store: entry icon rendered',
+    cardFor('Icon Ext')?.querySelector('.icon img')?.src.startsWith('data:image/png') ?? false,
+  );
   check('store: update offered for installed native', actionOf('Always Dark').textContent === 'Update');
   check('store: install offered for new native', actionOf('Hide Shorts').textContent === 'Install');
   check('store: open offered for external', actionOf('Dark Reader').textContent === 'Open');
