@@ -64,6 +64,10 @@ export const MENU_PANEL_WIDTH = 300;
 export const EXTENSIONS_PANEL_HEIGHT = 460;
 export const EXTENSIONS_PANEL_WIDTH = 460;
 
+/** Size of the extension store panel. */
+export const STORE_PANEL_HEIGHT = 520;
+export const STORE_PANEL_WIDTH = 480;
+
 /** Size of an extension's popup panel. */
 export const EXTENSION_POPUP_HEIGHT = 620;
 export const EXTENSION_POPUP_WIDTH = 420;
@@ -82,6 +86,7 @@ export type PanelMode =
   | 'find'
   | 'menu'
   | 'extensions'
+  | 'store'
   | 'cleardata'
   | 'extension-popup';
 
