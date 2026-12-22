@@ -945,6 +945,44 @@ function preloadSafetyTest() {
   check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
 }
 
+async function setupTest() {
+  const { window, doc, calls } = makeDom('setup.html', (calls) => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getSettings') return Promise.resolve({ ...defaultSettings, setupComplete: false });
+      if (name === 'getSearchEngines') {
+        return Promise.resolve([{ id: 'duckduckgo', name: 'DuckDuckGo', searchUrl: 'https://duckduckgo.com/?q=' }]);
+      }
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  const click = (id) => doc.getElementById(id).dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const next = () => click('step-next');
+
+  next();
+  next();
+  next();
+  const historyToggle = doc.querySelector('[data-feature="history"]');
+  historyToggle.checked = false;
+  historyToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  next();
+
+  check(
+    'setup: summary lists the search engine',
+    doc.querySelector('[data-step="summary"]').classList.contains('active') &&
+      doc.getElementById('summary-list').textContent.includes('DuckDuckGo'),
+  );
+
+  click('finish');
+  const finishCall = calls.find((c) => c[0] === 'finishSetup');
+  check('setup: finish sends the choices', !!finishCall && finishCall[1].features.history === false);
+
+  click('skip');
+  check('setup: skip is sent', calls.some((c) => c[0] === 'skipSetup'));
+}
+
 (async () => {
   await chromeTest();
   await pinnedTabTest();
@@ -961,6 +999,7 @@ function preloadSafetyTest() {
   await historyPanelTest();
   await bookmarksPanelTest();
   await settingsPanelTest();
+  await setupTest();
   historyStoreTest();
   bookmarksStoreTest();
   settingsStoreTest();
