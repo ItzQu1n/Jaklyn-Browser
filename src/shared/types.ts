@@ -88,7 +88,8 @@ export type PanelMode =
   | 'extensions'
   | 'store'
   | 'cleardata'
-  | 'extension-popup';
+  | 'extension-popup'
+  | 'setup';
 
 /** Result of a find-in-page request. */
 /** What to wipe when clearing browsing data. */
@@ -338,6 +339,12 @@ export interface JaklynApi {
   removeWallpaper(): Promise<Settings>;
   toggleFullscreen(): Promise<void>;
   setOpenPanel(panel: PanelMode): Promise<void>;
+  /** Save the setup choices and relaunch the browser. */
+  finishSetup(patch: Partial<Settings>): Promise<void>;
+  /** Mark setup as done with the current defaults and close it. */
+  skipSetup(): Promise<void>;
+  /** Reopen the setup wizard from settings. */
+  openSetup(): Promise<void>;
   openDownloadedFile(path: string): Promise<void>;
   showDownloadedFile(path: string): Promise<void>;
   pauseDownload(id: string): Promise<void>;

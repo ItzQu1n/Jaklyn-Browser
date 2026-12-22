@@ -87,6 +87,8 @@ let sessionStore: SessionStore | null = null;
 const windowSessions = new Map<number, { urls: string[]; activeUrl: string | null }>();
 let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
+/** Guards against a double relaunch when the restart button fires twice. */
+let restarting = false;
 
 const windows = new Set<AppWindow>();
 
@@ -110,6 +112,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   'extension-popup': 'extensions.html',
   cleardata: 'cleardata.html',
   store: 'store.html',
+  setup: 'setup.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -123,6 +126,8 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   'extension-popup': { width: EXTENSION_POPUP_WIDTH, height: EXTENSION_POPUP_HEIGHT },
   cleardata: { width: CLEAR_DATA_PANEL_WIDTH, height: CLEAR_DATA_PANEL_HEIGHT },
   store: { width: STORE_PANEL_WIDTH, height: STORE_PANEL_HEIGHT },
+  // The setup wizard covers the whole window; layoutPanel special-cases it.
+  setup: { width: 0, height: 0 },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -305,6 +310,8 @@ function createWindow(): AppWindow {
   state.panelView.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') {
       event.preventDefault();
+      // The setup wizard stays open until it is finished or skipped.
+      if (state.panelMode === 'setup') return;
       setOpenPanel(state, 'none');
     }
   });
@@ -349,6 +356,7 @@ function createWindow(): AppWindow {
 
   void win.loadFile(path.join(__dirname, '../renderer/index.html'));
   state.tabs.newTab();
+  if (!currentSettings().setupComplete) setOpenPanel(state, 'setup');
   return state;
 }
 
@@ -403,6 +411,10 @@ function layoutPanel(state: AppWindow): void {
   const { win, panelView } = state;
   if (win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
+  if (state.panelMode === 'setup') {
+    panelView.setBounds({ x: 0, y: 0, width, height });
+    return;
+  }
   const insets = win.isFullScreen()
     ? { top: 0, bottom: 0, left: 0, right: 0 }
     : chromeInsets(chromeLayout());
@@ -899,11 +911,31 @@ function registerIpc(): void {
     if (state) setOpenPanel(state, mode);
   });
 
+  ipcMain.handle('setup:finish', (_event, patch: Partial<Settings>) => {
+    if (restarting) return;
+    restarting = true;
+    settings?.update({ ...patch, setupComplete: true });
+    app.relaunch();
+    app.exit(0);
+  });
+  ipcMain.handle('setup:skip', (event) => {
+    settings?.update({ setupComplete: true });
+    broadcastSettings();
+    const state = windowFor(event.sender);
+    if (state) setOpenPanel(state, 'none');
+  });
+  ipcMain.handle('setup:open', (event) => {
+    const state = windowFor(event.sender);
+    if (state) setOpenPanel(state, 'setup');
+  });
+
   // Sent by the tab preload on real clicks in page content. Focus changes are
   // unreliable here (native popups can hand focus back to the page).
   ipcMain.on('tab-page-clicked', (event) => {
     const state = windowFor(event.sender);
-    if (state && state.panelMode !== 'none') setOpenPanel(state, 'none');
+    if (state && state.panelMode !== 'none' && state.panelMode !== 'setup') {
+      setOpenPanel(state, 'none');
+    }
   });
 }
 
