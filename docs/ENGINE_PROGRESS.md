@@ -57,6 +57,15 @@ export PATH=$PATH:$SYSROOT/usr/bin
 export PKG_CONFIG_PATH=$SYSROOT/usr/lib64/pkgconfig:$SYSROOT/usr/share/pkgconfig
 ```
 
+## Windows engine (paused)
+
+- VM `win11` (libvirt, `qemu:///system`, 10 vCPUs, 12 GiB RAM) has Windows 11 with VS 2022 Build Tools, Windows SDK 10.0.26100, Git, Python 3.12, Node 22, depot_tools and a full Chromium/Electron checkout at `C:\electron-src` (C: is 255 GB).
+- SSH access: `ssh -i ~/.ssh/jaklyn_vm basti@192.168.122.79` (admin shell).
+- GN is configured (`out/Release`). Resume the engine build with:
+  `ninja -j 5 -C C:\electron-src\src\out\Release electron`
+- Known local patches in the checkout: `SDK_VERSION = '10.0.26100.0'` in `build/vs_toolchain.py` and `build/toolchain/win/setup_toolchain.py`; `_CopyDebugger` skips when Debugging Tools are absent; `rc.exe` fetched from `chromium-browser-clang/rc` by its sha1.
+- Paused on 2026-12-21: the engine has no Jaklyn patches yet, so a Windows engine build has no user-visible benefit until the first real patch lands.
+
 ## Log
 
 - 2026-12-19: milestones 1-6 complete; first build started; six environment issues fixed; build resumed with ~20,000 objects compiled.
