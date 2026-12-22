@@ -59,6 +59,7 @@ import {
   verifyRegistrySignature,
 } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
+import { googleServiceFilterUrls, googleServicesSwitches, isGoogleServiceHost } from './privacy';
 import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
@@ -88,6 +89,15 @@ let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
 
 const windows = new Set<AppWindow>();
+
+// Settings are read before app startup so privacy switches can be applied in time.
+settings = new SettingsStore();
+if (!settings.get().googleServices) {
+  for (const [name, value] of googleServicesSwitches(false)) {
+    if (value === undefined) app.commandLine.appendSwitch(name);
+    else app.commandLine.appendSwitch(name, value);
+  }
+}
 
 const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   downloads: 'downloads.html',
@@ -900,7 +910,6 @@ function registerIpc(): void {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
 
-  settings = new SettingsStore();
   history = new HistoryStore();
   bookmarks = new BookmarkStore();
   zoomStore = new ZoomStore();
@@ -918,6 +927,20 @@ app.whenReady().then(() => {
   }
   privateDownloads = new DownloadManager((entries) => broadcastDownloads(entries, true));
   privateDownloads.init(privateSession);
+
+  if (!currentSettings().googleServices) {
+    for (const target of [session.defaultSession, privateSession]) {
+      target.webRequest.onBeforeRequest({ urls: googleServiceFilterUrls() }, (details, callback) => {
+        let blocked = false;
+        try {
+          blocked = isGoogleServiceHost(new URL(details.url).hostname);
+        } catch {
+          blocked = false;
+        }
+        callback({ cancel: blocked });
+      });
+    }
+  }
 
   extensionManager = new ExtensionManager({
     extensionsDir: path.join(app.getPath('userData'), 'extensions'),

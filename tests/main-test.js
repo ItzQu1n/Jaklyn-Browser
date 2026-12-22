@@ -159,3 +159,23 @@ test('normalizeFeatures fills defaults and keeps booleans', () => {
   assert.equal(featureEnabled(merged, 'history'), false);
   assert.equal(featureEnabled(merged, 'findBar'), true);
 });
+
+test('google services switches', () => {
+  const { googleServicesSwitches } = require(path.join(__dirname, '..', 'dist', 'main', 'privacy.js'));
+  assert.deepEqual(googleServicesSwitches(true), []);
+  const flags = googleServicesSwitches(false).map(([name]) => name);
+  assert.ok(flags.includes('disable-background-networking'));
+  assert.ok(flags.includes('no-pings'));
+  assert.ok(flags.includes('disable-component-update'));
+});
+
+test('google service hosts', () => {
+  const { isGoogleServiceHost, googleServiceFilterUrls } = require(
+    path.join(__dirname, '..', 'dist', 'main', 'privacy.js'),
+  );
+  assert.equal(isGoogleServiceHost('www.google-analytics.com'), true);
+  assert.equal(isGoogleServiceHost('google-analytics.com'), true);
+  assert.equal(isGoogleServiceHost('www.google.com'), false);
+  assert.equal(isGoogleServiceHost('notgoogle.com'), false);
+  assert.ok(googleServiceFilterUrls().every((url) => url.startsWith('*://*.')));
+});
