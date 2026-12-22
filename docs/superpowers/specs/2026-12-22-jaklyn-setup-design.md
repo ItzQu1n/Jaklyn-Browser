@@ -64,11 +64,17 @@ wizard belongs in the window the user will actually use.
 2. **Search engine** - reuses `SEARCH_ENGINES`.
 3. **Appearance** - colors, font (with upload), wallpaper, layout positions.
 4. **Features** - the ten toggles above, grouped and each with a short description.
-5. **Summary** - every choice in plain language, with "Finish" (writes settings) and
-   links back to each step. A "Skip setup" link finishes with defaults.
+5. **Summary** - every choice in plain language, with links back to each step and a
+   big full-width **"Restart to confirm changes"** button. A "Skip setup" link
+   finishes with defaults.
 
-Choices are held in memory and written once on Finish/Skip, so quitting mid-way
-leaves the browser on defaults. Re-running preloads the saved settings.
+Choices are held in memory until the summary. Pressing "Restart to confirm changes"
+writes them to `settings.json` (with `setupComplete: true`) and then relaunches the
+app - the write must happen before the restart so the choices survive it, and the
+restart is what applies the startup switches (Google services) and drops the browser
+into its configured state. Skip writes defaults without a restart, since there is
+nothing to confirm. Quitting mid-way leaves the browser on defaults. Re-running from
+settings preloads the saved choices and ends in the same summary + restart.
 
 ### Enforcement
 
