@@ -90,6 +90,15 @@
         width: 150px;
         flex: 0 0 150px;
       }
+      input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .hidden {
+        display: none;
+      }
       input[type='color'] {
         width: 44px;
         height: 28px;
@@ -165,6 +174,7 @@
       <button class="tab-btn active" data-tab="appearance">Appearance</button>
       <button class="tab-btn" data-tab="layout">Layout</button>
       <button class="tab-btn" data-tab="search">Search</button>
+      <button class="tab-btn" data-tab="features">Features</button>
     </nav>
     <div id="content">
       <section class="active" data-tab-content="appearance">
@@ -230,6 +240,59 @@
         <h2>Search engine</h2>
         <select id="search-engine" aria-label="Search engine"></select>
         <div class="hint">Used by the address bar and the new tab page.</div>
+      </section>
+
+      <section data-tab-content="features">
+        <h2>Privacy</h2>
+        <div class="row">
+          <label for="google-services">Google services<span class="hint">Applies on restart.</span></label>
+          <input id="google-services" type="checkbox" />
+        </div>
+
+        <h2 style="margin-top: 14px">Browser features</h2>
+        <div class="row">
+          <label for="feature-tabGroups">Tab groups</label>
+          <input id="feature-tabGroups" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-verticalTabs">Vertical tab strip</label>
+          <input id="feature-verticalTabs" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-sessionRestore">Session restore</label>
+          <input id="feature-sessionRestore" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-bookmarks">Bookmarks</label>
+          <input id="feature-bookmarks" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-downloads">Downloads panel</label>
+          <input id="feature-downloads" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-history">History</label>
+          <input id="feature-history" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-extensions">Extensions</label>
+          <input id="feature-extensions" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-privateMode">Private mode</label>
+          <input id="feature-privateMode" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-findBar">Find bar</label>
+          <input id="feature-findBar" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-zoomMemory">Per-site zoom</label>
+          <input id="feature-zoomMemory" type="checkbox" />
+        </div>
+        <div class="hint">Turning a feature off disables it completely; saved data is kept for when you turn it back on.</div>
+
+        <button id="run-setup" class="button" style="margin-top: 14px">Run setup again</button>
       </section>
     </div>
     <script src="settings.js"></script>

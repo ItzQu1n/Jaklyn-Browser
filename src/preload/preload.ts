@@ -93,6 +93,10 @@ const api: JaklynApi = {
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen') as Promise<void>,
   setOpenPanel: (panel: PanelMode) =>
     ipcRenderer.invoke('chrome:open-panel', panel) as Promise<void>,
+  finishSetup: (patch: Partial<Settings>) =>
+    ipcRenderer.invoke('setup:finish', patch) as Promise<void>,
+  skipSetup: () => ipcRenderer.invoke('setup:skip') as Promise<void>,
+  openSetup: () => ipcRenderer.invoke('setup:open') as Promise<void>,
   openDownloadedFile: (savePath: string) =>
     ipcRenderer.invoke('downloads:open-file', savePath) as Promise<void>,
   showDownloadedFile: (savePath: string) =>

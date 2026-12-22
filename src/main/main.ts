@@ -24,6 +24,7 @@ import {
   CLEAR_DATA_PANEL_HEIGHT,
   CLEAR_DATA_PANEL_WIDTH,
   ClearDataOptions,
+  DEFAULT_FEATURES,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
   EXTENSIONS_PANEL_HEIGHT,
@@ -32,6 +33,7 @@ import {
   EXTENSION_POPUP_WIDTH,
   ExtensionActionInfo,
   ExtensionInfo,
+  FeatureName,
   FIND_PANEL_HEIGHT,
   FIND_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
@@ -45,6 +47,7 @@ import {
   STORE_PANEL_HEIGHT,
   STORE_PANEL_WIDTH,
   Settings,
+  featureEnabled,
   searchEngineById,
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
@@ -58,6 +61,7 @@ import {
   verifyRegistrySignature,
 } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
+import { googleServiceFilterUrls, googleServicesSwitches, isGoogleServiceHost } from './privacy';
 import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
@@ -85,8 +89,19 @@ let sessionStore: SessionStore | null = null;
 const windowSessions = new Map<number, { urls: string[]; activeUrl: string | null }>();
 let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
+/** Guards against a double relaunch when the restart button fires twice. */
+let restarting = false;
 
 const windows = new Set<AppWindow>();
+
+// Settings are read before app startup so privacy switches can be applied in time.
+settings = new SettingsStore();
+if (!settings.get().googleServices) {
+  for (const [name, value] of googleServicesSwitches(false)) {
+    if (value === undefined) app.commandLine.appendSwitch(name);
+    else app.commandLine.appendSwitch(name, value);
+  }
+}
 
 const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   downloads: 'downloads.html',
@@ -99,6 +114,7 @@ const PANEL_PAGES: Record<Exclude<PanelMode, 'none'>, string> = {
   'extension-popup': 'extensions.html',
   cleardata: 'cleardata.html',
   store: 'store.html',
+  setup: 'setup.html',
 };
 
 const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: number }> = {
@@ -112,6 +128,8 @@ const PANEL_SIZES: Record<Exclude<PanelMode, 'none'>, { width: number; height: n
   'extension-popup': { width: EXTENSION_POPUP_WIDTH, height: EXTENSION_POPUP_HEIGHT },
   cleardata: { width: CLEAR_DATA_PANEL_WIDTH, height: CLEAR_DATA_PANEL_HEIGHT },
   store: { width: STORE_PANEL_WIDTH, height: STORE_PANEL_HEIGHT },
+  // The setup wizard covers the whole window; layoutPanel special-cases it.
+  setup: { width: 0, height: 0 },
 };
 
 const preloadPath = (): string => path.join(__dirname, '../preload/preload.js');
@@ -209,7 +227,7 @@ function createWindow(): AppWindow {
     startPage: path.join(__dirname, '../renderer/start.html'),
     onStateChanged: (tabState) => {
       win.webContents.send('state:update', tabState);
-      if (!state.isPrivate && sessionStore) {
+      if (!state.isPrivate && can('sessionRestore') && sessionStore) {
         const urls = tabState.tabs
           .map((tab) => tab.url)
           .filter((url) => /^https?:/i.test(url));
@@ -227,10 +245,10 @@ function createWindow(): AppWindow {
       win.webContents.send('shortcut:focus-address');
     },
     onVisit: (url, title) => {
-      if (!state.isPrivate) history?.visit(url, title);
+      if (!state.isPrivate && can('history')) history?.visit(url, title);
     },
     onTitleUpdated: (url, title) => {
-      if (!state.isPrivate) history?.updateTitle(url, title);
+      if (!state.isPrivate && can('history')) history?.updateTitle(url, title);
     },
     onToggleFullscreen: () => toggleFullscreen(win),
     onTogglePrivateMode: () => togglePrivateMode(state),
@@ -246,7 +264,7 @@ function createWindow(): AppWindow {
     },
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
-    zoomStore: zoomStore ?? undefined,
+    zoomStore: can('zoomMemory') ? zoomStore ?? undefined : undefined,
     onContextMenu: (params, wc) => {
       const template = buildPageContextMenu(params, {
         openLink: (url) => state.tabs.newTab(url),
@@ -269,7 +287,9 @@ function createWindow(): AppWindow {
     },
     onFind: () => openFind(state),
     onPrint: () => void printActivePage(state),
-    onDownloads: () => setOpenPanel(state, 'downloads'),
+    onDownloads: () => {
+      if (can('downloads')) setOpenPanel(state, 'downloads');
+    },
     onTabClosed: () => win.webContents.send('tab:closed'),
     onFoundInPage: (result) => {
       if (state.panelMode === 'find') state.panelView.webContents.send('find:result', result);
@@ -294,6 +314,8 @@ function createWindow(): AppWindow {
   state.panelView.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') {
       event.preventDefault();
+      // The setup wizard stays open until it is finished or skipped.
+      if (state.panelMode === 'setup') return;
       setOpenPanel(state, 'none');
     }
   });
@@ -338,6 +360,7 @@ function createWindow(): AppWindow {
 
   void win.loadFile(path.join(__dirname, '../renderer/index.html'));
   state.tabs.newTab();
+  if (!currentSettings().setupComplete) setOpenPanel(state, 'setup');
   return state;
 }
 
@@ -347,6 +370,7 @@ function toggleFullscreen(win: BrowserWindow): void {
 
 /** Switch the window between normal and private browsing. */
 function togglePrivateMode(state: AppWindow): void {
+  if (!can('privateMode')) return;
   const isPrivate = !state.isPrivate;
   state.isPrivate = isPrivate;
   state.tabs.setSession(isPrivate ? privateSession ?? undefined : undefined);
@@ -364,19 +388,25 @@ function showTabMenu(state: AppWindow, tabId: number, x: number, y: number): voi
   const tab = state.tabs.getTabInfo(tabId);
   if (!tab) return;
 
+  const groupItems: MenuItemConstructorOptions[] = can('tabGroups')
+    ? [
+        { label: 'New group', click: () => state.tabs.createGroup(tabId) },
+        ...state.tabs
+          .getGroups()
+          .filter((group) => group.id !== tab.groupId)
+          .map((group) => ({
+            label: `Add to "${group.name}"`,
+            click: () => state.tabs.addToGroup(tabId, group.id),
+          })),
+        ...(tab.groupId
+          ? [{ label: 'Remove from group', click: () => state.tabs.removeFromGroup(tabId) }]
+          : []),
+      ]
+    : [];
+
   const template: MenuItemConstructorOptions[] = [
     { label: tab.pinned ? 'Unpin tab' : 'Pin tab', click: () => state.tabs.togglePin(tabId) },
-    { label: 'New group', click: () => state.tabs.createGroup(tabId) },
-    ...state.tabs
-      .getGroups()
-      .filter((group) => group.id !== tab.groupId)
-      .map((group) => ({
-        label: `Add to "${group.name}"`,
-        click: () => state.tabs.addToGroup(tabId, group.id),
-      })),
-    ...(tab.groupId
-      ? [{ label: 'Remove from group', click: () => state.tabs.removeFromGroup(tabId) }]
-      : []),
+    ...groupItems,
     { type: 'separator' as const },
     { label: 'Close tab', click: () => state.tabs.closeTab(tabId) },
   ];
@@ -392,6 +422,10 @@ function layoutPanel(state: AppWindow): void {
   const { win, panelView } = state;
   if (win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
+  if (state.panelMode === 'setup') {
+    panelView.setBounds({ x: 0, y: 0, width, height });
+    return;
+  }
   const insets = win.isFullScreen()
     ? { top: 0, bottom: 0, left: 0, right: 0 }
     : chromeInsets(chromeLayout());
@@ -472,6 +506,7 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
 }
 
 function openFind(state: AppWindow): void {
+  if (!can('findBar')) return;
   if (state.panelMode === 'find') {
     state.panelView.webContents.send('find:focus');
     return;
@@ -622,16 +657,25 @@ function currentSettings(): Settings {
       tabStripPosition: 'top',
       bookmarksDisplay: 'panel',
       wallpaper: null,
+      setupComplete: true,
+      googleServices: true,
+      features: DEFAULT_FEATURES,
     }
   );
 }
+
+/** Whether an optional feature is enabled in the saved settings. */
+const can = (name: FeatureName): boolean => featureEnabled(currentSettings().features, name);
 
 function chromeLayout(): ChromeLayout {
   const values = currentSettings();
   return {
     toolbarPosition: values.toolbarPosition,
-    tabStripPosition: values.tabStripPosition,
-    bookmarksBar: values.bookmarksDisplay !== 'panel' && (bookmarks?.list().length ?? 0) > 0,
+    tabStripPosition: can('verticalTabs') ? values.tabStripPosition : 'top',
+    bookmarksBar:
+      can('bookmarks') &&
+      values.bookmarksDisplay !== 'panel' &&
+      (bookmarks?.list().length ?? 0) > 0,
   };
 }
 
@@ -666,6 +710,7 @@ function broadcastBookmarks(): void {
 }
 
 function toggleBookmarkForActiveTab(state: AppWindow): void {
+  if (!can('bookmarks')) return;
   const info = state.tabs.getActiveTabInfo();
   if (!info) return;
   bookmarks?.toggle(info.url, info.title);
@@ -685,6 +730,7 @@ function broadcastDownloads(entries: ReturnType<DownloadManager['getEntries']>, 
   }
 
   if (!grew) return;
+  if (!can('downloads')) return;
   const target = targets.find((state) => state.win.isFocused()) ?? targets[0];
   if (target && target.panelMode === 'none') setOpenPanel(target, 'downloads', false);
 }
@@ -777,6 +823,7 @@ function registerIpc(): void {
 
   ipcMain.handle('bookmarks:get', () => bookmarks?.list() ?? []);
   ipcMain.handle('bookmarks:toggle', (_event, url: string, title: string) => {
+    if (!can('bookmarks')) return bookmarks?.list() ?? [];
     const entries = bookmarks?.toggle(url, title);
     broadcastBookmarks();
     return entries;
@@ -874,29 +921,50 @@ function registerIpc(): void {
     const state = windowFor(event.sender);
     if (state) showTabMenu(state, tabId, x, y);
   });
-  ipcMain.handle('group:toggle', (event, groupId: string) =>
-    windowFor(event.sender)?.tabs.toggleGroup(groupId),
-  );
-  ipcMain.handle('group:rename', (event, groupId: string, name: string) =>
-    windowFor(event.sender)?.tabs.renameGroup(groupId, name),
-  );
+  ipcMain.handle('group:toggle', (event, groupId: string) => {
+    if (!can('tabGroups')) return;
+    windowFor(event.sender)?.tabs.toggleGroup(groupId);
+  });
+  ipcMain.handle('group:rename', (event, groupId: string, name: string) => {
+    if (!can('tabGroups')) return;
+    windowFor(event.sender)?.tabs.renameGroup(groupId, name);
+  });
   ipcMain.handle('chrome:open-panel', (event, mode: PanelMode) => {
     const state = windowFor(event.sender);
     if (state) setOpenPanel(state, mode);
+  });
+
+  ipcMain.handle('setup:finish', (_event, patch: Partial<Settings>) => {
+    if (restarting) return;
+    restarting = true;
+    settings?.update({ ...patch, setupComplete: true });
+    app.relaunch();
+    app.exit(0);
+  });
+  ipcMain.handle('setup:skip', (event) => {
+    settings?.update({ setupComplete: true });
+    broadcastSettings();
+    const state = windowFor(event.sender);
+    if (state) setOpenPanel(state, 'none');
+  });
+  ipcMain.handle('setup:open', (event) => {
+    const state = windowFor(event.sender);
+    if (state) setOpenPanel(state, 'setup');
   });
 
   // Sent by the tab preload on real clicks in page content. Focus changes are
   // unreliable here (native popups can hand focus back to the page).
   ipcMain.on('tab-page-clicked', (event) => {
     const state = windowFor(event.sender);
-    if (state && state.panelMode !== 'none') setOpenPanel(state, 'none');
+    if (state && state.panelMode !== 'none' && state.panelMode !== 'setup') {
+      setOpenPanel(state, 'none');
+    }
   });
 }
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
 
-  settings = new SettingsStore();
   history = new HistoryStore();
   bookmarks = new BookmarkStore();
   zoomStore = new ZoomStore();
@@ -915,19 +983,35 @@ app.whenReady().then(() => {
   privateDownloads = new DownloadManager((entries) => broadcastDownloads(entries, true));
   privateDownloads.init(privateSession);
 
-  extensionManager = new ExtensionManager({
-    extensionsDir: path.join(app.getPath('userData'), 'extensions'),
-    stateFile: path.join(app.getPath('userData'), 'extensions.json'),
-    load: async (dir) => (await session.defaultSession.loadExtension(dir)).id,
-    unload: (id) => session.defaultSession.removeExtension(id),
-    onChange: (extensions) => broadcastExtensions(extensions),
-  });
-  extensionManager.restore();
+  if (!currentSettings().googleServices) {
+    for (const target of [session.defaultSession, privateSession]) {
+      target.webRequest.onBeforeRequest({ urls: googleServiceFilterUrls() }, (details, callback) => {
+        let blocked = false;
+        try {
+          blocked = isGoogleServiceHost(new URL(details.url).hostname);
+        } catch {
+          blocked = false;
+        }
+        callback({ cancel: blocked });
+      });
+    }
+  }
+
+  if (can('extensions')) {
+    extensionManager = new ExtensionManager({
+      extensionsDir: path.join(app.getPath('userData'), 'extensions'),
+      stateFile: path.join(app.getPath('userData'), 'extensions.json'),
+      load: async (dir) => (await session.defaultSession.loadExtension(dir)).id,
+      unload: (id) => session.defaultSession.removeExtension(id),
+      onChange: (extensions) => broadcastExtensions(extensions),
+    });
+    extensionManager.restore();
+  }
 
   registerIpc();
   const firstWindow = createWindow();
 
-  const lastSession = sessionStore.load();
+  const lastSession = can('sessionRestore') ? sessionStore.load() : null;
   if (lastSession) firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
 
   app.on('activate', () => {

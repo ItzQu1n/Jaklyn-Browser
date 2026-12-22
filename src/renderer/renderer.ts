@@ -26,9 +26,11 @@ const els = {
 };
 
 let bookmarksDisplay: BookmarkDisplay = 'panel';
+let features: FeatureSettings | undefined;
+const featureOn = (name: FeatureName): boolean => features?.[name] !== false;
 
 function updateBookmarksBar(): void {
-  const visible = bookmarksDisplay !== 'panel' && bookmarks.length > 0;
+  const visible = featureOn('bookmarks') && bookmarksDisplay !== 'panel' && bookmarks.length > 0;
   document.body.classList.toggle('bookmarks-bar', visible);
   els.bookmarksBar.classList.toggle('hidden', !visible);
   if (!visible) return;
@@ -66,6 +68,7 @@ function showTabClosedToast(): void {
 function renderExtensionActions(actions: ExtensionActionInfo[]): void {
   if (!Array.isArray(actions)) return;
   els.extActions.replaceChildren();
+  if (!featureOn('extensions')) return;
 
   for (const action of actions) {
     const button = document.createElement('button');
@@ -107,9 +110,10 @@ function renderTabs(): void {
 
   const groupsById = new Map(groups.map((group) => [group.id, group]));
   const renderedGroups = new Set<string>();
+  const groupsOn = featureOn('tabGroups');
 
   for (const tab of tabs) {
-    const group = tab.groupId ? groupsById.get(tab.groupId) : undefined;
+    const group = groupsOn && tab.groupId ? groupsById.get(tab.groupId) : undefined;
     if (group) {
       if (!renderedGroups.has(group.id)) {
         renderedGroups.add(group.id);
@@ -322,19 +326,19 @@ document.addEventListener('keydown', (event) => {
     void api.toggleFullscreen();
   } else if (ctrl && event.shiftKey && key === 'n') {
     event.preventDefault();
-    void api.togglePrivateMode();
+    if (featureOn('privateMode')) void api.togglePrivateMode();
   } else if (ctrl && key === 'd') {
     event.preventDefault();
-    toggleActiveBookmark();
+    if (featureOn('bookmarks')) toggleActiveBookmark();
   } else if (ctrl && key === 'f') {
     event.preventDefault();
-    void api.openFind();
+    if (featureOn('findBar')) void api.openFind();
   } else if (ctrl && key === 'p') {
     event.preventDefault();
     void api.printPage();
   } else if (ctrl && key === 'j') {
     event.preventDefault();
-    void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
+    if (featureOn('downloads')) void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
   } else if (ctrl && (key === '=' || key === '+')) {
     event.preventDefault();
     void api.zoomIn();
@@ -422,8 +426,15 @@ function applySettings(values: Settings): void {
   root.setProperty('--bg', shade(values.topBarColor, 0.85));
   root.setProperty('--accent', values.accentColor);
 
+  features = values.features;
   document.body.classList.toggle('toolbar-bottom', values.toolbarPosition === 'bottom');
-  document.body.classList.toggle('tabs-left', values.tabStripPosition === 'left');
+  document.body.classList.toggle(
+    'tabs-left',
+    featureOn('verticalTabs') && values.tabStripPosition === 'left',
+  );
+
+  els.bookmarkBtn.classList.toggle('hidden', !featureOn('bookmarks'));
+  if (!featureOn('extensions')) els.extActions.replaceChildren();
 
   bookmarksDisplay = values.bookmarksDisplay ?? 'panel';
   updateBookmarksBar();

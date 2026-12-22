@@ -146,3 +146,36 @@ test('session store flush writes immediately', () => {
   assert.equal(store.load().urls.length, 1);
   fs.rmSync(path.dirname(file), { recursive: true, force: true });
 });
+
+test('normalizeFeatures fills defaults and keeps booleans', () => {
+  const { DEFAULT_FEATURES, normalizeFeatures, featureEnabled } = require(
+    path.join(__dirname, '..', 'dist', 'shared', 'types.js'),
+  );
+  assert.deepEqual(normalizeFeatures(undefined), DEFAULT_FEATURES);
+  const merged = normalizeFeatures({ history: false });
+  assert.equal(merged.history, false);
+  assert.equal(merged.tabGroups, true);
+  assert.equal(normalizeFeatures({ history: 'nope' }).history, true);
+  assert.equal(featureEnabled(merged, 'history'), false);
+  assert.equal(featureEnabled(merged, 'findBar'), true);
+});
+
+test('google services switches', () => {
+  const { googleServicesSwitches } = require(path.join(__dirname, '..', 'dist', 'main', 'privacy.js'));
+  assert.deepEqual(googleServicesSwitches(true), []);
+  const flags = googleServicesSwitches(false).map(([name]) => name);
+  assert.ok(flags.includes('disable-background-networking'));
+  assert.ok(flags.includes('no-pings'));
+  assert.ok(flags.includes('disable-component-update'));
+});
+
+test('google service hosts', () => {
+  const { isGoogleServiceHost, googleServiceFilterUrls } = require(
+    path.join(__dirname, '..', 'dist', 'main', 'privacy.js'),
+  );
+  assert.equal(isGoogleServiceHost('www.google-analytics.com'), true);
+  assert.equal(isGoogleServiceHost('google-analytics.com'), true);
+  assert.equal(isGoogleServiceHost('www.google.com'), false);
+  assert.equal(isGoogleServiceHost('notgoogle.com'), false);
+  assert.ok(googleServiceFilterUrls().every((url) => url.startsWith('*://*.')));
+});

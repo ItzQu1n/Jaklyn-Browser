@@ -35,6 +35,14 @@
     if (event.key === 'Escape') void api.setOpenPanel('none');
   });
 
+  // Hide entries whose feature is turned off.
+  void api.getSettings().then((values) => {
+    for (const item of document.querySelectorAll<HTMLElement>('[data-feature]')) {
+      const name = item.dataset.feature as FeatureName;
+      item.classList.toggle('hidden', values?.features?.[name] === false);
+    }
+  });
+
   // Show whether this window is already in private mode.
   const privateRow = document.querySelector<HTMLButtonElement>('[data-action="toggle-private"]');
   if (privateRow) {
