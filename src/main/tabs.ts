@@ -13,6 +13,7 @@ import {
   TabState,
 } from '../shared/types';
 import { toUrl } from './urls';
+import { nextZoomLevel } from './zoom';
 
 export interface TabManagerOptions {
   /** Absolute path to the local new-tab page. */
@@ -299,10 +300,11 @@ export class TabManager {
   /** Adjust the active tab's zoom: +1 in, -1 out, 0 reset. */
   zoom(delta: number): void {
     const tab = this.activeTab();
-    if (!tab || !this.opts.zoomStore) return;
-    const level = delta === 0 ? 0 : this.opts.zoomStore.get(tab.url) + delta;
-    const applied = this.opts.zoomStore.set(tab.url, level);
-    tab.view.webContents.setZoomLevel(applied);
+    if (!tab) return;
+    const wc = tab.view.webContents;
+    const level = nextZoomLevel(wc.getZoomLevel(), this.opts.zoomStore?.get(tab.url), delta);
+    const applied = this.opts.zoomStore ? this.opts.zoomStore.set(tab.url, level) : level;
+    wc.setZoomLevel(applied);
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {

@@ -287,7 +287,9 @@ function createWindow(): AppWindow {
     },
     onFind: () => openFind(state),
     onPrint: () => void printActivePage(state),
-    onDownloads: () => setOpenPanel(state, 'downloads'),
+    onDownloads: () => {
+      if (can('downloads')) setOpenPanel(state, 'downloads');
+    },
     onTabClosed: () => win.webContents.send('tab:closed'),
     onFoundInPage: (result) => {
       if (state.panelMode === 'find') state.panelView.webContents.send('find:result', result);
@@ -821,6 +823,7 @@ function registerIpc(): void {
 
   ipcMain.handle('bookmarks:get', () => bookmarks?.list() ?? []);
   ipcMain.handle('bookmarks:toggle', (_event, url: string, title: string) => {
+    if (!can('bookmarks')) return bookmarks?.list() ?? [];
     const entries = bookmarks?.toggle(url, title);
     broadcastBookmarks();
     return entries;

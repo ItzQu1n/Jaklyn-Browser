@@ -925,6 +925,12 @@ function zoomStoreTest() {
   check('zoom store: persisted', new ZoomStore().get('https://example.com/') === 5);
   new ZoomStore().set('https://example.com/', 0);
   check('zoom store: reset removes entry', new ZoomStore().get('https://example.com/') === 0);
+
+  const { nextZoomLevel } = require(path.join(root, 'dist/main/zoom.js'));
+  check('zoom: steps without persistence', nextZoomLevel(1, undefined, 1) === 2 && nextZoomLevel(2, undefined, -1) === 1);
+  check('zoom: uses the remembered level', nextZoomLevel(0, 3, 1) === 4);
+  check('zoom: reset goes to 100%', nextZoomLevel(3, 3, 0) === 0);
+  check('zoom: clamped', nextZoomLevel(5, 5, 1) === 5);
   fs.rmSync(userData, { recursive: true, force: true });
 }
 
@@ -959,19 +965,34 @@ function preloadSafetyTest() {
 }
 
 async function featureUiTest() {
-  const { doc } = makeDom('index.html', () => new Proxy({}, {
+  const calls = [];
+  const { window, doc } = makeDom('index.html', () => new Proxy({}, {
     get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
       if (name === 'getInitState') {
-        return Promise.resolve({ tabs: [], activeId: null, downloads: [], bookmarks: [] });
+        return Promise.resolve({
+          tabs: [{ id: 1, title: 'T', url: 'https://example.com', favicon: null, loading: false, canGoBack: false, canGoForward: false }],
+          activeId: 1,
+          downloads: [],
+          bookmarks: [],
+        });
       }
       if (name === 'getSettings') {
-        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, bookmarks: false } });
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, bookmarks: false, downloads: false } });
       }
       return Promise.resolve();
     },
   }));
   await tick();
   check('features: disabled bookmark button hidden', doc.getElementById('bookmark-btn').classList.contains('hidden'));
+
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }));
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true }));
+  check(
+    'features: disabled shortcuts do nothing',
+    !calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'downloads') &&
+      !calls.some((c) => c[0] === 'toggleBookmark'),
+  );
 }
 
 async function menuFeatureTest() {

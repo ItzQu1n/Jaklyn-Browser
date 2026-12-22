@@ -329,7 +329,7 @@ document.addEventListener('keydown', (event) => {
     if (featureOn('privateMode')) void api.togglePrivateMode();
   } else if (ctrl && key === 'd') {
     event.preventDefault();
-    toggleActiveBookmark();
+    if (featureOn('bookmarks')) toggleActiveBookmark();
   } else if (ctrl && key === 'f') {
     event.preventDefault();
     if (featureOn('findBar')) void api.openFind();
@@ -338,7 +338,7 @@ document.addEventListener('keydown', (event) => {
     void api.printPage();
   } else if (ctrl && key === 'j') {
     event.preventDefault();
-    void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
+    if (featureOn('downloads')) void api.setOpenPanel(openPanel === 'downloads' ? 'none' : 'downloads');
   } else if (ctrl && (key === '=' || key === '+')) {
     event.preventDefault();
     void api.zoomIn();
