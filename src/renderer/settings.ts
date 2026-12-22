@@ -52,7 +52,22 @@
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
     bookmarkDisplay: $<HTMLSelectElement>('bookmark-display'),
     reset: $<HTMLButtonElement>('reset'),
+    googleServices: $<HTMLInputElement>('google-services'),
+    runSetup: $<HTMLButtonElement>('run-setup'),
   };
+
+  const FEATURE_INPUTS: Array<{ name: FeatureName; el: HTMLInputElement }> = [
+    { name: 'tabGroups', el: $<HTMLInputElement>('feature-tabGroups') },
+    { name: 'verticalTabs', el: $<HTMLInputElement>('feature-verticalTabs') },
+    { name: 'sessionRestore', el: $<HTMLInputElement>('feature-sessionRestore') },
+    { name: 'bookmarks', el: $<HTMLInputElement>('feature-bookmarks') },
+    { name: 'downloads', el: $<HTMLInputElement>('feature-downloads') },
+    { name: 'history', el: $<HTMLInputElement>('feature-history') },
+    { name: 'extensions', el: $<HTMLInputElement>('feature-extensions') },
+    { name: 'privateMode', el: $<HTMLInputElement>('feature-privateMode') },
+    { name: 'findBar', el: $<HTMLInputElement>('feature-findBar') },
+    { name: 'zoomMemory', el: $<HTMLInputElement>('feature-zoomMemory') },
+  ];
 
   function buildFontOptions(): void {
     els.font.replaceChildren();
@@ -92,6 +107,9 @@
     els.toolbarPosition.value = settings.toolbarPosition;
     els.tabStripPosition.value = settings.tabStripPosition;
     els.bookmarkDisplay.value = settings.bookmarksDisplay;
+    els.googleServices.checked = settings.googleServices;
+    for (const { name, el } of FEATURE_INPUTS) el.checked = settings.features[name];
+    els.tabStripPosition.closest('.row')?.classList.toggle('hidden', !settings.features.verticalTabs);
     buildFontOptions();
     buildSearchEngineOptions();
     document.documentElement.style.setProperty('--accent', settings.accentColor);
@@ -167,6 +185,16 @@
   });
 
   els.reset.addEventListener('click', () => queueUpdate(DEFAULTS));
+
+  els.googleServices.addEventListener('change', () =>
+    queueUpdate({ googleServices: els.googleServices.checked }),
+  );
+  for (const { name, el } of FEATURE_INPUTS) {
+    el.addEventListener('change', () =>
+      queueUpdate({ features: { ...settings.features, [name]: el.checked } }),
+    );
+  }
+  els.runSetup.addEventListener('click', () => void api.openSetup());
 
   // Settings tabs
   const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn')];

@@ -635,6 +635,7 @@ async function settingsPanelTest() {
       return Promise.resolve(settings);
     },
     setOpenPanel: () => Promise.resolve(),
+    openSetup: () => { calls.push(['openSetup']); return Promise.resolve(); },
   }));
 
   await tick();
@@ -715,6 +716,18 @@ async function settingsPanelTest() {
   doc.getElementById('remove-wallpaper').click();
   await tick();
   check('settings: remove wallpaper', calls.some((c) => c[0] === 'removeWallpaper'));
+
+  const historyToggle = doc.getElementById('feature-history');
+  historyToggle.checked = false;
+  historyToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: feature toggle saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features && c[1].features.history === false && c[1].features.tabGroups === true),
+  );
+
+  doc.getElementById('run-setup').click();
+  check('settings: run setup again', calls.some((c) => c[0] === 'openSetup'));
 }
 
 function historyStoreTest() {
