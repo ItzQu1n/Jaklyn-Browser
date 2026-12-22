@@ -33,6 +33,20 @@ const defaultSettings = {
   toolbarPosition: 'top',
   tabStripPosition: 'top',
   bookmarksDisplay: 'panel',
+  setupComplete: true,
+  googleServices: true,
+  features: {
+    tabGroups: true,
+    verticalTabs: true,
+    sessionRestore: true,
+    bookmarks: true,
+    downloads: true,
+    history: true,
+    extensions: true,
+    privateMode: true,
+    findBar: true,
+    zoomMemory: true,
+  },
 };
 
 const completed = { id: '1', filename: 'done.zip', url: 'https://x/done.zip', savePath: '/dl/done.zip', totalBytes: 100, receivedBytes: 100, state: 'completed', paused: false };
@@ -807,6 +821,18 @@ function settingsStoreTest() {
   store.update({ bookmarksDisplay: 'nope' });
   check('settings store: bookmarks display validated', store.get().bookmarksDisplay === 'both');
 
+  check(
+    'settings store: feature defaults',
+    store.get().features.history === true && store.get().googleServices === true && store.get().setupComplete === false,
+  );
+  store.update({ features: { history: false }, googleServices: false });
+  store.update({ features: { history: 'nope' } });
+  check(
+    'settings store: features merge and validate',
+    store.get().features.history === false && store.get().features.tabGroups === true,
+  );
+  store.update({ setupComplete: true });
+
   store.saveFont('MyFont.ttf', new Uint8Array([1, 2, 3]));
   check('settings store: uploaded font becomes active', store.get().fontFamily === 'custom' && store.get().customFontName === 'MyFont.ttf');
   check('settings store: font data URL served', store.getFont()?.dataUrl.startsWith('data:font/ttf;base64,'));
@@ -815,6 +841,10 @@ function settingsStoreTest() {
   check('settings store: persisted across restarts', reloaded.get().topBarColor === '#101820' && reloaded.getFont()?.name === 'MyFont.ttf');
   check('settings store: search engine persisted', reloaded.get().searchEngine === 'google');
   check('settings store: layout persisted', reloaded.get().toolbarPosition === 'bottom' && reloaded.get().tabStripPosition === 'left');
+  check(
+    'settings store: features and privacy persisted',
+    reloaded.get().features.history === false && reloaded.get().googleServices === false && reloaded.get().setupComplete === true,
+  );
 
   reloaded.removeFont();
   check('settings store: font removed', new SettingsStore().get().customFontName === null);
@@ -834,6 +864,31 @@ function settingsStoreTest() {
   new SettingsStore().removeWallpaper();
   check('settings store: wallpaper removed', new SettingsStore().get().wallpaper === null);
   fs.rmSync(userData, { recursive: true, force: true });
+
+  // An older settings.json without the new fields keeps the feature defaults.
+  const legacyDir = path.join(root, '.test-settings-legacy');
+  fs.rmSync(legacyDir, { recursive: true, force: true });
+  fs.mkdirSync(legacyDir, { recursive: true });
+  fs.writeFileSync(path.join(legacyDir, 'settings.json'), JSON.stringify({ topBarColor: '#123456' }));
+
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => legacyDir } };
+    return original.call(this, request, ...rest);
+  };
+  const settingsPath = require.resolve(path.join(root, 'dist/main/settings.js'));
+  delete require.cache[settingsPath];
+  const { SettingsStore: LegacyStore } = require(settingsPath);
+  Module._load = original;
+
+  const legacy = new LegacyStore();
+  check(
+    'settings store: old settings file keeps feature defaults',
+    legacy.get().topBarColor === '#123456' &&
+      legacy.get().features.history === true &&
+      legacy.get().googleServices === true &&
+      legacy.get().setupComplete === false,
+  );
+  fs.rmSync(legacyDir, { recursive: true, force: true });
 }
 
 function zoomStoreTest() {

@@ -146,3 +146,16 @@ test('session store flush writes immediately', () => {
   assert.equal(store.load().urls.length, 1);
   fs.rmSync(path.dirname(file), { recursive: true, force: true });
 });
+
+test('normalizeFeatures fills defaults and keeps booleans', () => {
+  const { DEFAULT_FEATURES, normalizeFeatures, featureEnabled } = require(
+    path.join(__dirname, '..', 'dist', 'shared', 'types.js'),
+  );
+  assert.deepEqual(normalizeFeatures(undefined), DEFAULT_FEATURES);
+  const merged = normalizeFeatures({ history: false });
+  assert.equal(merged.history, false);
+  assert.equal(merged.tabGroups, true);
+  assert.equal(normalizeFeatures({ history: 'nope' }).history, true);
+  assert.equal(featureEnabled(merged, 'history'), false);
+  assert.equal(featureEnabled(merged, 'findBar'), true);
+});

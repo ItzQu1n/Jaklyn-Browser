@@ -3,9 +3,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   CustomFont,
+  DEFAULT_FEATURES,
   DEFAULT_SEARCH_ENGINE,
+  FeatureSettings,
   SEARCH_ENGINES,
   Settings,
+  normalizeFeatures,
   searchEngineById,
 } from '../shared/types';
 
@@ -19,6 +22,9 @@ const DEFAULTS: Settings = {
   tabStripPosition: 'top',
   bookmarksDisplay: 'panel',
   wallpaper: null,
+  setupComplete: false,
+  googleServices: true,
+  features: DEFAULT_FEATURES,
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -85,6 +91,9 @@ export class SettingsStore {
           this.values.bookmarksDisplay = raw.bookmarksDisplay as 'panel' | 'bar' | 'both';
         }
         if (typeof raw.wallpaper === 'string') this.values.wallpaper = raw.wallpaper;
+        this.values.features = normalizeFeatures(raw.features as Partial<FeatureSettings> | undefined);
+        if (typeof raw.googleServices === 'boolean') this.values.googleServices = raw.googleServices;
+        if (typeof raw.setupComplete === 'boolean') this.values.setupComplete = raw.setupComplete;
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -127,6 +136,9 @@ export class SettingsStore {
       tabStripPosition: this.values.tabStripPosition,
       bookmarksDisplay: this.values.bookmarksDisplay,
       wallpaper: this.values.wallpaper,
+      setupComplete: this.values.setupComplete,
+      googleServices: this.values.googleServices,
+      features: { ...this.values.features },
     };
   }
 
@@ -189,6 +201,16 @@ export class SettingsStore {
     if (patch.bookmarksDisplay === 'panel' || patch.bookmarksDisplay === 'bar' || patch.bookmarksDisplay === 'both') {
       this.values.bookmarksDisplay = patch.bookmarksDisplay;
     }
+    if (patch.features !== undefined && typeof patch.features === 'object') {
+      // Only valid booleans change a feature; an invalid value must not reset one.
+      const merged = { ...this.values.features };
+      for (const [name, value] of Object.entries(patch.features)) {
+        if (typeof value === 'boolean') merged[name as keyof typeof merged] = value;
+      }
+      this.values.features = normalizeFeatures(merged);
+    }
+    if (typeof patch.googleServices === 'boolean') this.values.googleServices = patch.googleServices;
+    if (typeof patch.setupComplete === 'boolean') this.values.setupComplete = patch.setupComplete;
     this.save();
     return this.get();
   }

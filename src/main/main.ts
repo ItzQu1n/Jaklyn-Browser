@@ -24,6 +24,7 @@ import {
   CLEAR_DATA_PANEL_HEIGHT,
   CLEAR_DATA_PANEL_WIDTH,
   ClearDataOptions,
+  DEFAULT_FEATURES,
   DOWNLOADS_PANEL_HEIGHT,
   DOWNLOADS_PANEL_WIDTH,
   EXTENSIONS_PANEL_HEIGHT,
@@ -622,6 +623,9 @@ function currentSettings(): Settings {
       tabStripPosition: 'top',
       bookmarksDisplay: 'panel',
       wallpaper: null,
+      setupComplete: true,
+      googleServices: true,
+      features: DEFAULT_FEATURES,
     }
   );
 }

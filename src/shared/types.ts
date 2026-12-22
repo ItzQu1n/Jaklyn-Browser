@@ -129,6 +129,50 @@ export function searchEngineById(id: string): SearchEngine {
   return SEARCH_ENGINES.find((engine) => engine.id === id) ?? DEFAULT_SEARCH_ENGINE;
 }
 
+/** Optional browser features the user can turn off. Core tabs are never optional. */
+export interface FeatureSettings {
+  tabGroups: boolean;
+  verticalTabs: boolean;
+  sessionRestore: boolean;
+  bookmarks: boolean;
+  downloads: boolean;
+  history: boolean;
+  extensions: boolean;
+  privateMode: boolean;
+  findBar: boolean;
+  zoomMemory: boolean;
+}
+
+export type FeatureName = keyof FeatureSettings;
+
+/** Everything on: the browser behaves exactly as before until the user chooses. */
+export const DEFAULT_FEATURES: FeatureSettings = {
+  tabGroups: true,
+  verticalTabs: true,
+  sessionRestore: true,
+  bookmarks: true,
+  downloads: true,
+  history: true,
+  extensions: true,
+  privateMode: true,
+  findBar: true,
+  zoomMemory: true,
+};
+
+/** Merge a stored/partial feature object over the defaults, ignoring invalid values. */
+export function normalizeFeatures(patch: Partial<FeatureSettings> | undefined): FeatureSettings {
+  const result = { ...DEFAULT_FEATURES };
+  if (!patch || typeof patch !== 'object') return result;
+  for (const name of Object.keys(DEFAULT_FEATURES) as FeatureName[]) {
+    if (typeof patch[name] === 'boolean') result[name] = patch[name] as boolean;
+  }
+  return result;
+}
+
+export function featureEnabled(features: FeatureSettings, name: FeatureName): boolean {
+  return features?.[name] !== false;
+}
+
 /** User-configurable appearance settings, persisted between sessions. */
 export interface Settings {
   topBarColor: string;
@@ -146,6 +190,12 @@ export interface Settings {
   bookmarksDisplay: BookmarkDisplay;
   /** File name of the new-tab wallpaper (image, gif or video) in userData/wallpapers, or null. */
   wallpaper: string | null;
+  /** Whether the first-run setup has been finished or skipped. */
+  setupComplete: boolean;
+  /** Whether Google services (background networking, telemetry, …) are allowed. */
+  googleServices: boolean;
+  /** Optional browser features. */
+  features: FeatureSettings;
 }
 
 export interface CustomFont {
