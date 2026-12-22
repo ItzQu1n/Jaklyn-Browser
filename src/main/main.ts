@@ -33,6 +33,7 @@ import {
   EXTENSION_POPUP_WIDTH,
   ExtensionActionInfo,
   ExtensionInfo,
+  FeatureName,
   FIND_PANEL_HEIGHT,
   FIND_PANEL_WIDTH,
   HISTORY_PANEL_HEIGHT,
@@ -46,6 +47,7 @@ import {
   STORE_PANEL_HEIGHT,
   STORE_PANEL_WIDTH,
   Settings,
+  featureEnabled,
   searchEngineById,
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
@@ -225,7 +227,7 @@ function createWindow(): AppWindow {
     startPage: path.join(__dirname, '../renderer/start.html'),
     onStateChanged: (tabState) => {
       win.webContents.send('state:update', tabState);
-      if (!state.isPrivate && sessionStore) {
+      if (!state.isPrivate && can('sessionRestore') && sessionStore) {
         const urls = tabState.tabs
           .map((tab) => tab.url)
           .filter((url) => /^https?:/i.test(url));
@@ -243,10 +245,10 @@ function createWindow(): AppWindow {
       win.webContents.send('shortcut:focus-address');
     },
     onVisit: (url, title) => {
-      if (!state.isPrivate) history?.visit(url, title);
+      if (!state.isPrivate && can('history')) history?.visit(url, title);
     },
     onTitleUpdated: (url, title) => {
-      if (!state.isPrivate) history?.updateTitle(url, title);
+      if (!state.isPrivate && can('history')) history?.updateTitle(url, title);
     },
     onToggleFullscreen: () => toggleFullscreen(win),
     onTogglePrivateMode: () => togglePrivateMode(state),
@@ -262,7 +264,7 @@ function createWindow(): AppWindow {
     },
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
-    zoomStore: zoomStore ?? undefined,
+    zoomStore: can('zoomMemory') ? zoomStore ?? undefined : undefined,
     onContextMenu: (params, wc) => {
       const template = buildPageContextMenu(params, {
         openLink: (url) => state.tabs.newTab(url),
@@ -366,6 +368,7 @@ function toggleFullscreen(win: BrowserWindow): void {
 
 /** Switch the window between normal and private browsing. */
 function togglePrivateMode(state: AppWindow): void {
+  if (!can('privateMode')) return;
   const isPrivate = !state.isPrivate;
   state.isPrivate = isPrivate;
   state.tabs.setSession(isPrivate ? privateSession ?? undefined : undefined);
@@ -383,19 +386,25 @@ function showTabMenu(state: AppWindow, tabId: number, x: number, y: number): voi
   const tab = state.tabs.getTabInfo(tabId);
   if (!tab) return;
 
+  const groupItems: MenuItemConstructorOptions[] = can('tabGroups')
+    ? [
+        { label: 'New group', click: () => state.tabs.createGroup(tabId) },
+        ...state.tabs
+          .getGroups()
+          .filter((group) => group.id !== tab.groupId)
+          .map((group) => ({
+            label: `Add to "${group.name}"`,
+            click: () => state.tabs.addToGroup(tabId, group.id),
+          })),
+        ...(tab.groupId
+          ? [{ label: 'Remove from group', click: () => state.tabs.removeFromGroup(tabId) }]
+          : []),
+      ]
+    : [];
+
   const template: MenuItemConstructorOptions[] = [
     { label: tab.pinned ? 'Unpin tab' : 'Pin tab', click: () => state.tabs.togglePin(tabId) },
-    { label: 'New group', click: () => state.tabs.createGroup(tabId) },
-    ...state.tabs
-      .getGroups()
-      .filter((group) => group.id !== tab.groupId)
-      .map((group) => ({
-        label: `Add to "${group.name}"`,
-        click: () => state.tabs.addToGroup(tabId, group.id),
-      })),
-    ...(tab.groupId
-      ? [{ label: 'Remove from group', click: () => state.tabs.removeFromGroup(tabId) }]
-      : []),
+    ...groupItems,
     { type: 'separator' as const },
     { label: 'Close tab', click: () => state.tabs.closeTab(tabId) },
   ];
@@ -495,6 +504,7 @@ function setOpenPanel(state: AppWindow, mode: PanelMode, focus = true): void {
 }
 
 function openFind(state: AppWindow): void {
+  if (!can('findBar')) return;
   if (state.panelMode === 'find') {
     state.panelView.webContents.send('find:focus');
     return;
@@ -652,12 +662,18 @@ function currentSettings(): Settings {
   );
 }
 
+/** Whether an optional feature is enabled in the saved settings. */
+const can = (name: FeatureName): boolean => featureEnabled(currentSettings().features, name);
+
 function chromeLayout(): ChromeLayout {
   const values = currentSettings();
   return {
     toolbarPosition: values.toolbarPosition,
-    tabStripPosition: values.tabStripPosition,
-    bookmarksBar: values.bookmarksDisplay !== 'panel' && (bookmarks?.list().length ?? 0) > 0,
+    tabStripPosition: can('verticalTabs') ? values.tabStripPosition : 'top',
+    bookmarksBar:
+      can('bookmarks') &&
+      values.bookmarksDisplay !== 'panel' &&
+      (bookmarks?.list().length ?? 0) > 0,
   };
 }
 
@@ -692,6 +708,7 @@ function broadcastBookmarks(): void {
 }
 
 function toggleBookmarkForActiveTab(state: AppWindow): void {
+  if (!can('bookmarks')) return;
   const info = state.tabs.getActiveTabInfo();
   if (!info) return;
   bookmarks?.toggle(info.url, info.title);
@@ -711,6 +728,7 @@ function broadcastDownloads(entries: ReturnType<DownloadManager['getEntries']>, 
   }
 
   if (!grew) return;
+  if (!can('downloads')) return;
   const target = targets.find((state) => state.win.isFocused()) ?? targets[0];
   if (target && target.panelMode === 'none') setOpenPanel(target, 'downloads', false);
 }
@@ -900,12 +918,14 @@ function registerIpc(): void {
     const state = windowFor(event.sender);
     if (state) showTabMenu(state, tabId, x, y);
   });
-  ipcMain.handle('group:toggle', (event, groupId: string) =>
-    windowFor(event.sender)?.tabs.toggleGroup(groupId),
-  );
-  ipcMain.handle('group:rename', (event, groupId: string, name: string) =>
-    windowFor(event.sender)?.tabs.renameGroup(groupId, name),
-  );
+  ipcMain.handle('group:toggle', (event, groupId: string) => {
+    if (!can('tabGroups')) return;
+    windowFor(event.sender)?.tabs.toggleGroup(groupId);
+  });
+  ipcMain.handle('group:rename', (event, groupId: string, name: string) => {
+    if (!can('tabGroups')) return;
+    windowFor(event.sender)?.tabs.renameGroup(groupId, name);
+  });
   ipcMain.handle('chrome:open-panel', (event, mode: PanelMode) => {
     const state = windowFor(event.sender);
     if (state) setOpenPanel(state, mode);
@@ -974,19 +994,21 @@ app.whenReady().then(() => {
     }
   }
 
-  extensionManager = new ExtensionManager({
-    extensionsDir: path.join(app.getPath('userData'), 'extensions'),
-    stateFile: path.join(app.getPath('userData'), 'extensions.json'),
-    load: async (dir) => (await session.defaultSession.loadExtension(dir)).id,
-    unload: (id) => session.defaultSession.removeExtension(id),
-    onChange: (extensions) => broadcastExtensions(extensions),
-  });
-  extensionManager.restore();
+  if (can('extensions')) {
+    extensionManager = new ExtensionManager({
+      extensionsDir: path.join(app.getPath('userData'), 'extensions'),
+      stateFile: path.join(app.getPath('userData'), 'extensions.json'),
+      load: async (dir) => (await session.defaultSession.loadExtension(dir)).id,
+      unload: (id) => session.defaultSession.removeExtension(id),
+      onChange: (extensions) => broadcastExtensions(extensions),
+    });
+    extensionManager.restore();
+  }
 
   registerIpc();
   const firstWindow = createWindow();
 
-  const lastSession = sessionStore.load();
+  const lastSession = can('sessionRestore') ? sessionStore.load() : null;
   if (lastSession) firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
 
   app.on('activate', () => {
