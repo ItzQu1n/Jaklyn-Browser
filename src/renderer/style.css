@@ -115,6 +115,10 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
   white-space: nowrap;
 }
 
+.hidden {
+  display: none !important;
+}
+
 #bookmarks-bar.hidden {
   display: none;
 }

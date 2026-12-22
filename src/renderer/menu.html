@@ -42,6 +42,9 @@
         text-align: left;
         cursor: pointer;
       }
+      .menu-item.hidden {
+        display: none;
+      }
       .menu-item:hover {
         background: #31343d;
       }
@@ -65,14 +68,14 @@
   </head>
   <body>
     <button class="menu-item" data-action="new-tab">New tab<span class="hint">Ctrl+T</span></button>
-    <button class="menu-item" data-action="toggle-private">Private mode<span class="hint">Ctrl+Shift+N</span></button>
+    <button class="menu-item" data-action="toggle-private" data-feature="privateMode">Private mode<span class="hint">Ctrl+Shift+N</span></button>
     <div class="separator"></div>
-    <button class="menu-item" data-action="bookmarks">Bookmarks</button>
-    <button class="menu-item" data-action="history">History</button>
-    <button class="menu-item" data-action="downloads">Downloads<span class="hint">Ctrl+J</span></button>
-    <button class="menu-item" data-action="extensions">Extensions</button>
+    <button class="menu-item" data-action="bookmarks" data-feature="bookmarks">Bookmarks</button>
+    <button class="menu-item" data-action="history" data-feature="history">History</button>
+    <button class="menu-item" data-action="downloads" data-feature="downloads">Downloads<span class="hint">Ctrl+J</span></button>
+    <button class="menu-item" data-action="extensions" data-feature="extensions">Extensions</button>
     <div class="separator"></div>
-    <button class="menu-item" data-action="find">Find in page<span class="hint">Ctrl+F</span></button>
+    <button class="menu-item" data-action="find" data-feature="findBar">Find in page<span class="hint">Ctrl+F</span></button>
     <button class="menu-item" data-action="print">Save page as PDF<span class="hint">Ctrl+P</span></button>
     <button class="menu-item" data-action="pop-out-media">Pop out media</button>
     <div class="separator"></div>

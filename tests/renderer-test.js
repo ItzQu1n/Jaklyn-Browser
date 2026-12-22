@@ -945,6 +945,39 @@ function preloadSafetyTest() {
   check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
 }
 
+async function featureUiTest() {
+  const { doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      if (name === 'getInitState') {
+        return Promise.resolve({ tabs: [], activeId: null, downloads: [], bookmarks: [] });
+      }
+      if (name === 'getSettings') {
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, bookmarks: false } });
+      }
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  check('features: disabled bookmark button hidden', doc.getElementById('bookmark-btn').classList.contains('hidden'));
+}
+
+async function menuFeatureTest() {
+  const { doc } = makeDom('menu.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      if (name === 'getSettings') {
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, history: false } });
+      }
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  check(
+    'features: disabled menu item hidden',
+    doc.querySelector('[data-action="history"]').classList.contains('hidden') &&
+      !doc.querySelector('[data-action="settings"]').classList.contains('hidden'),
+  );
+}
+
 async function setupTest() {
   const { window, doc, calls } = makeDom('setup.html', (calls) => new Proxy({}, {
     get: (_t, name) => (...args) => {
@@ -999,6 +1032,8 @@ async function setupTest() {
   await historyPanelTest();
   await bookmarksPanelTest();
   await settingsPanelTest();
+  await featureUiTest();
+  await menuFeatureTest();
   await setupTest();
   historyStoreTest();
   bookmarksStoreTest();
