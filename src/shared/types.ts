@@ -142,6 +142,8 @@ export interface FeatureSettings {
   privateMode: boolean;
   findBar: boolean;
   zoomMemory: boolean;
+  /** Local socket that lets AI tools (the OpenCode plugin) read and drive the browser. */
+  aiBridge: boolean;
 }
 
 export type FeatureName = keyof FeatureSettings;
@@ -158,6 +160,8 @@ export const DEFAULT_FEATURES: FeatureSettings = {
   privateMode: true,
   findBar: true,
   zoomMemory: true,
+  // Opt-in: nothing listens unless the user turns the bridge on.
+  aiBridge: false,
 };
 
 /** Merge a stored/partial feature object over the defaults, ignoring invalid values. */

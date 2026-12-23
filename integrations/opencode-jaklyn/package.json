@@ -1,0 +1,15 @@
+{
+  "name": "opencode-jaklyn",
+  "version": "0.1.0",
+  "description": "OpenCode tools for the Jaklyn browser",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

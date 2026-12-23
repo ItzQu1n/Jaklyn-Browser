@@ -62,6 +62,8 @@ import {
 } from 'jaklyn-ext-compat';
 import { HistoryStore } from './history';
 import { googleServiceFilterUrls, googleServicesSwitches, isGoogleServiceHost } from './privacy';
+import { bridgeSocketPath, startBridge } from './bridge';
+import type { Server } from 'net';
 import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
@@ -91,6 +93,8 @@ let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
 /** Guards against a double relaunch when the restart button fires twice. */
 let restarting = false;
+/** Local socket for AI tools, running only while the aiBridge feature is on. */
+let bridgeServer: Server | null = null;
 
 const windows = new Set<AppWindow>();
 
@@ -650,6 +654,11 @@ function openExtensionPopup(state: AppWindow, id: string): void {
   setOpenPanel(state, 'extension-popup');
 }
 
+/** The window the bridge talks to: the focused one, else the first. */
+function bridgeWindow(): AppWindow | undefined {
+  return [...windows].find((state) => state.win.isFocused()) ?? [...windows][0];
+}
+
 function windowFor(sender: WebContents): AppWindow | undefined {
   for (const state of windows) {
     if (state.win.webContents === sender || state.panelView.webContents === sender) return state;
@@ -1048,6 +1057,27 @@ app.whenReady().then(async () => {
   registerIpc();
   const firstWindow = createWindow();
 
+  if (can('aiBridge')) {
+    try {
+      bridgeServer = await startBridge(bridgeSocketPath(app.getPath('userData')), {
+        status: () => {
+          const state = bridgeWindow();
+          const tabs = state?.tabs.getStates() ?? [];
+          return {
+            name: 'Jaklyn Browser',
+            version: app.getVersion(),
+            tabs: tabs.length,
+            activeId: state?.tabs.getActiveId() ?? null,
+          };
+        },
+        listTabs: () => bridgeWindow()?.tabs.getStates() ?? [],
+        readTab: async (id) => (await bridgeWindow()?.tabs.readTab(id)) ?? null,
+      });
+    } catch (error) {
+      console.error('Failed to start the AI bridge:', error);
+    }
+  }
+
   const lastSession = can('sessionRestore') ? sessionStore.load() : null;
   if (lastSession && currentSettings().sessionRestoreAsk) {
     const choice = await dialog.showMessageBox(firstWindow.win, {
@@ -1073,6 +1103,17 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  if (bridgeServer) {
+    bridgeServer.close();
+    bridgeServer = null;
+    if (process.platform !== 'win32') {
+      try {
+        fs.rmSync(bridgeSocketPath(app.getPath('userData')), { force: true });
+      } catch {
+        // Nothing to clean up.
+      }
+    }
+  }
   history?.flush();
   sessionStore?.flush();
 });
