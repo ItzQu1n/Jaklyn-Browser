@@ -132,6 +132,7 @@ async function chromeTest() {
   doc.getElementById('toolbar').getBoundingClientRect = () => ({ left: 0, top: 36, right: 1280, bottom: 86, width: 1280, height: 50 });
   Object.defineProperty(card, 'offsetWidth', { value: 200, configurable: true });
   Object.defineProperty(card, 'offsetHeight', { value: 50, configurable: true });
+  doc.body.classList.remove('tabs-left');
   tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   check(
     'chrome: hover card shows the full url',
@@ -141,6 +142,18 @@ async function chromeTest() {
     'chrome: hover card sits under the tab and inside the window',
     card.style.top === '46px' && card.style.left === '816px',
     `${card.style.top} ${card.style.left}`,
+  );
+
+  // With the tab strip on the left the card must stay inside the strip,
+  // because the page view covers everything to its right.
+  doc.body.classList.add('tabs-left');
+  doc.getElementById('tabstrip').getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 768, width: 200, height: 768 });
+  tabEl.getBoundingClientRect = () => ({ left: 10, top: 5, right: 190, bottom: 40, width: 180, height: 35 });
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
+  check(
+    'chrome: hover card stays inside a left strip',
+    card.style.left === '8px' && card.style.maxWidth === '184px',
+    `${card.style.left} ${card.style.maxWidth}`,
   );
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
   check('chrome: hover card hides', card.classList.contains('hidden'));
@@ -334,6 +347,14 @@ async function startPageWallpaperTest() {
   });
   const video = videoDom.window.document.querySelector('video.wallpaper');
   check('start page: video wallpaper element', !!video && video.src.endsWith('/tmp/wall.mp4'), video ? video.src : 'none');
+  check('start page: video hidden until it has a frame', !!video && !video.classList.contains('ready'));
+  video.dispatchEvent(new videoDom.window.Event('loadeddata'));
+  check('start page: video shown once loaded', video.classList.contains('ready'));
+  check(
+    'start page: dark background behind the wallpaper',
+    videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor === 'rgb(22, 23, 27)',
+    videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor,
+  );
 }
 
 async function storePanelTest() {

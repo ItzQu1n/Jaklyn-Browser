@@ -326,6 +326,10 @@ function createWindow(): AppWindow {
     layoutPanel(state);
   };
 
+  // Write the session out whenever the window closes, so a crash or a kill
+  // after this point cannot lose the open tabs.
+  win.on('close', () => sessionStore?.flush());
+
   win.on('resize', relayout);
   win.on('maximize', relayout);
   win.on('unmaximize', relayout);
