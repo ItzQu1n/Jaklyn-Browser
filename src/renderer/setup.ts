@@ -34,6 +34,10 @@
     { name: 'findBar', label: 'Find bar', hint: 'Search inside a page.' },
     { name: 'zoomMemory', label: 'Per-site zoom', hint: 'Remember zoom levels by site.' },
     { name: 'aiBridge', label: 'AI tools bridge', hint: 'Let OpenCode read and drive this browser over a local socket.' },
+    { name: 'devViewSource', label: 'View page source', hint: 'Open the source of the current page in a tab.' },
+    { name: 'devLocalFiles', label: 'Open local files', hint: 'Open a file from disk as a tab.' },
+    { name: 'devMobileEmulation', label: 'Mobile emulation', hint: 'Preview a page as a phone would render it.' },
+    { name: 'devJsonViewer', label: 'JSON viewer', hint: 'Pretty-print raw JSON pages.' },
   ];
 
   const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;

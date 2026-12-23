@@ -68,6 +68,10 @@
     { name: 'findBar', el: $<HTMLInputElement>('feature-findBar') },
     { name: 'zoomMemory', el: $<HTMLInputElement>('feature-zoomMemory') },
     { name: 'aiBridge', el: $<HTMLInputElement>('feature-aiBridge') },
+    { name: 'devViewSource', el: $<HTMLInputElement>('feature-devViewSource') },
+    { name: 'devLocalFiles', el: $<HTMLInputElement>('feature-devLocalFiles') },
+    { name: 'devMobileEmulation', el: $<HTMLInputElement>('feature-devMobileEmulation') },
+    { name: 'devJsonViewer', el: $<HTMLInputElement>('feature-devJsonViewer') },
   ];
 
   function buildFontOptions(): void {

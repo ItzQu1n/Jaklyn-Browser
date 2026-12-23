@@ -101,6 +101,10 @@ const api: JaklynApi = {
     ipcRenderer.invoke('setup:finish', patch) as Promise<void>,
   skipSetup: () => ipcRenderer.invoke('setup:skip') as Promise<void>,
   openSetup: () => ipcRenderer.invoke('setup:open') as Promise<void>,
+  viewSource: () => ipcRenderer.invoke('dev:view-source') as Promise<void>,
+  openLocalFile: () => ipcRenderer.invoke('dev:open-file') as Promise<void>,
+  toggleMobileEmulation: () => ipcRenderer.invoke('dev:toggle-emulation') as Promise<boolean>,
+  prettyPrintJson: () => ipcRenderer.invoke('dev:pretty-json') as Promise<string>,
   openDownloadedFile: (savePath: string) =>
     ipcRenderer.invoke('downloads:open-file', savePath) as Promise<void>,
   showDownloadedFile: (savePath: string) =>

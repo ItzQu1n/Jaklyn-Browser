@@ -998,6 +998,26 @@ function registerIpc(): void {
     if (state) setOpenPanel(state, 'setup');
   });
 
+  ipcMain.handle('dev:view-source', (event) => windowFor(event.sender)?.tabs.viewSource());
+  ipcMain.handle('dev:open-file', async (event) => {
+    const state = windowFor(event.sender);
+    if (!state) return;
+    const picked = await dialog.showOpenDialog(state.win, {
+      title: 'Open a local file',
+      properties: ['openFile'],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return;
+    state.tabs.newTab(pathToFileURL(picked.filePaths[0]).toString());
+  });
+  ipcMain.handle(
+    'dev:toggle-emulation',
+    (event) => windowFor(event.sender)?.tabs.toggleMobileEmulation() ?? false,
+  );
+  ipcMain.handle(
+    'dev:pretty-json',
+    (event) => windowFor(event.sender)?.tabs.prettyPrintJson() ?? 'no-tab',
+  );
+
   // Sent by the tab preload on real clicks in page content. Focus changes are
   // unreliable here (native popups can hand focus back to the page).
   ipcMain.on('tab-page-clicked', (event) => {
