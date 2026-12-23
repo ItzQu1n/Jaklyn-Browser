@@ -58,6 +58,13 @@ const COMMANDS = {
     describe: 'Read the text of a tab (default: the active one)',
     run: (args) => call('tab.read', args[0] ? { id: Number(args[0]) } : {}),
   },
+  open: {
+    describe: 'Open a URL in a new tab',
+    run: (args) => {
+      if (!args[0]) throw new Error('Usage: jaklyn open <url>');
+      return call('tab.open', { url: args[0] });
+    },
+  },
 };
 
 function format(command, result) {

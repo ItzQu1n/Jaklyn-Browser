@@ -1072,6 +1072,12 @@ app.whenReady().then(async () => {
         },
         listTabs: () => bridgeWindow()?.tabs.getStates() ?? [],
         readTab: async (id) => (await bridgeWindow()?.tabs.readTab(id)) ?? null,
+        openTab: (url) => bridgeWindow()?.tabs.newTab(url) ?? null,
+        navigateTab: (id, url) => bridgeWindow()?.tabs.navigateTab(id, url),
+        closeTab: (id) => bridgeWindow()?.tabs.closeTab(id),
+        clickTab: async (id, selector) => (await bridgeWindow()?.tabs.clickTab(id, selector)) ?? 'no-tab',
+        typeInTab: async (id, selector, text) =>
+          (await bridgeWindow()?.tabs.typeInTab(id, selector, text)) ?? 'no-tab',
       });
     } catch (error) {
       console.error('Failed to start the AI bridge:', error);
