@@ -256,6 +256,7 @@ test('the jaklyn cli talks to the bridge', async () => {
     status: () => ({ name: 'Jaklyn', tabs: 2 }),
     listTabs: () => [{ id: 1, title: 'One', url: 'https://one.dev/' }],
     readTab: async () => ({ title: 'One', text: 'hello from the page' }),
+    openTab: (url) => ({ opened: url }),
   });
 
   const run = (args) =>
@@ -272,9 +273,32 @@ test('the jaklyn cli talks to the bridge', async () => {
     assert.match(await run(['status']), /Jaklyn/);
     assert.match(await run(['tabs']), /One/);
     assert.match(await run(['read']), /hello from the page/);
+    assert.match(await run(['open', 'https://z.dev/']), /z\.dev/);
     await assert.rejects(() => run(['evil']), /Unknown command/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(socketPath, { force: true });
   }
+});
+
+
+test('bridge validates action parameters', async () => {
+  const { dispatchBridge } = require(path.join(__dirname, '..', 'dist', 'main', 'bridge.js'));
+  const handlers = {
+    status: () => 0,
+    listTabs: () => [],
+    readTab: async () => null,
+    openTab: (url) => ({ opened: url }),
+    navigateTab: (id, url) => ({ id, url }),
+    closeTab: (id) => ({ closed: id }),
+    clickTab: async (id, selector) => ({ id, selector }),
+    typeInTab: async (id, selector, text) => ({ id, selector, text }),
+  };
+  assert.deepEqual(await dispatchBridge('tab.open', { url: 'https://x.dev/' }, handlers), { opened: 'https://x.dev/' });
+  assert.deepEqual(await dispatchBridge('tab.navigate', { id: 4, url: 'https://y.dev/' }, handlers), { id: 4, url: 'https://y.dev/' });
+  assert.deepEqual(await dispatchBridge('tab.type', { selector: '#q', text: 'hi' }, handlers), { id: undefined, selector: '#q', text: 'hi' });
+
+  await assert.rejects(() => dispatchBridge('tab.open', {}, handlers), /Invalid url/);
+  await assert.rejects(() => dispatchBridge('tab.click', { selector: 'x'.repeat(2000) }, handlers), /Invalid selector/);
+  await assert.rejects(() => dispatchBridge('tab.close', {}, handlers), /Invalid id/);
 });

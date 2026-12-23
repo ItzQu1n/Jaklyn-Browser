@@ -12,6 +12,9 @@ so there is no separate in-browser AI panel.
 | `jaklyn.status` | Is Jaklyn reachable, version, tab count, active tab |
 | `jaklyn.tabs` | List open tabs (id, title, url, active) |
 | `jaklyn.read_page` | Visible text, title and URL of a tab (default: active) |
+| `jaklyn.open` | Open a URL in a new tab (permission prompt) |
+| `jaklyn.click` | Click an element by CSS selector (permission prompt) |
+| `jaklyn.type` | Type into a field by CSS selector (permission prompt) |
 
 ## Setup
 
@@ -34,5 +37,7 @@ so there is no separate in-browser AI panel.
 - The bridge is a local socket with `0600` permissions - no network listener.
 - The browser side exposes a fixed allowlist of methods (`status`, `tabs.list`,
   `tab.read` today); there is no "run this JavaScript" method.
-- Action tools (open/click/type) will go through OpenCode's permission prompt
-  before they touch anything.
+- Action tools (open/click/type) go through OpenCode's permission prompt before
+  they touch anything; you can allow once or save a rule per origin/selector.
+- Element actions run fixed scripts with JSON-escaped parameters - the model
+  supplies a selector and text, never code.

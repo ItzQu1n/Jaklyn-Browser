@@ -12,15 +12,57 @@ export interface BridgeHandlers {
   status(): unknown;
   listTabs(): unknown;
   readTab(id: number | undefined): Promise<unknown>;
+  openTab(url: string): unknown;
+  navigateTab(id: number | undefined, url: string): unknown;
+  closeTab(id: number): unknown;
+  clickTab(id: number | undefined, selector: string): Promise<unknown>;
+  typeInTab(id: number | undefined, selector: string, text: string): Promise<unknown>;
 }
 
 type Params = Record<string, unknown>;
 
+const MAX_URL = 8192;
+const MAX_SELECTOR = 1024;
+const MAX_TEXT = 100_000;
+
+function requireString(value: unknown, name: string, max: number, allowEmpty = false): string {
+  if (typeof value !== 'string' || value.length > max || (!allowEmpty && value.length === 0)) {
+    throw new Error(`Invalid ${name}`);
+  }
+  return value;
+}
+
+function optionalNumber(value: unknown, name: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Invalid ${name}`);
+  return value;
+}
+
+function requireNumber(value: unknown, name: string): number {
+  const parsed = optionalNumber(value, name);
+  if (parsed === undefined) throw new Error(`Invalid ${name}`);
+  return parsed;
+}
+
 const METHODS: Record<string, (params: Params, handlers: BridgeHandlers) => unknown> = {
   status: (_params, handlers) => handlers.status(),
   'tabs.list': (_params, handlers) => handlers.listTabs(),
-  'tab.read': (params, handlers) =>
-    handlers.readTab(typeof params.id === 'number' ? params.id : undefined),
+  'tab.read': (params, handlers) => handlers.readTab(optionalNumber(params.id, 'id')),
+  'tab.open': (params, handlers) => handlers.openTab(requireString(params.url, 'url', MAX_URL)),
+  'tab.navigate': (params, handlers) =>
+    handlers.navigateTab(optionalNumber(params.id, 'id'), requireString(params.url, 'url', MAX_URL)),
+  'tab.close': (params, handlers) => handlers.closeTab(requireNumber(params.id, 'id')),
+  'tab.click': (params, handlers) =>
+    handlers.clickTab(
+      optionalNumber(params.id, 'id'),
+      requireString(params.selector, 'selector', MAX_SELECTOR),
+    ),
+  'tab.type': (params, handlers) =>
+    handlers.typeInTab(
+      optionalNumber(params.id, 'id'),
+      requireString(params.selector, 'selector', MAX_SELECTOR),
+      requireString(params.text, 'text', MAX_TEXT, true),
+    ),
 };
 
 /** Run one allowlisted method; anything else is refused. */

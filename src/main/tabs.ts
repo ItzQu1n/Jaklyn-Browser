@@ -147,7 +147,7 @@ export class TabManager {
     });
   }
 
-  newTab(url?: string): void {
+  newTab(url?: string): number {
     const id = this.nextId++;
     const view = new WebContentsView({
       webPreferences: {
@@ -186,6 +186,7 @@ export class TabManager {
     }
 
     this.activateTab(id);
+    return id;
   }
 
   closeTab(id: number): void {
@@ -312,6 +313,57 @@ export class TabManager {
     const level = nextZoomLevel(wc.getZoomLevel(), this.opts.zoomStore?.get(tab.url), delta);
     const applied = this.opts.zoomStore ? this.opts.zoomStore.set(tab.url, level) : level;
     wc.setZoomLevel(applied);
+  }
+
+  /** Navigate one tab (default: the active one), for AI tools. */
+  navigateTab(id: number | undefined, url: string): void {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (tab) void tab.view.webContents.loadURL(toUrl(url, this.searchUrl()));
+  }
+
+  /** Click the first element matching a CSS selector in a tab, for AI tools. */
+  async clickTab(id: number | undefined, selector: string): Promise<string> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'not-found';
+      el.scrollIntoView({ block: 'center' });
+      el.click();
+      return 'clicked';
+    })()`;
+    return String(
+      await tab.view.webContents
+        .executeJavaScript(script)
+        .catch((error: Error) => `error: ${error.message}`),
+    );
+  }
+
+  /** Type into the first element matching a CSS selector in a tab, for AI tools. */
+  async typeInTab(id: number | undefined, selector: string, text: string): Promise<string> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'not-found';
+      el.focus();
+      const value = ${JSON.stringify(text)};
+      if (el.isContentEditable) {
+        el.textContent = value;
+      } else {
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+        if (setter) setter.call(el, value); else el.value = value;
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'typed';
+    })()`;
+    return String(
+      await tab.view.webContents
+        .executeJavaScript(script)
+        .catch((error: Error) => `error: ${error.message}`),
+    );
   }
 
   /** Title, URL and visible text of a tab (default: the active one), for AI tools. */

@@ -97,6 +97,101 @@ export default Plugin.define({
           return { content: JSON.stringify(await call('tab.read', id === undefined ? {} : { id })) };
         },
       });
+
+      // Actions: each one asks OpenCode's permission system first.
+      const target = (input: { id?: number }): Record<string, unknown> =>
+        input.id === undefined ? {} : { id: input.id };
+
+      editor.add({
+        name: 'open',
+        description: 'Open a URL in a new tab of the Jaklyn browser.',
+        input: {
+          type: 'object',
+          properties: { url: { type: 'string', description: 'The URL to open' } },
+          required: ['url'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'jaklyn' },
+        execute: async (input, context) => {
+          const { url } = input as { url: string };
+          let save = [url];
+          try {
+            save = [new URL(url).origin];
+          } catch {
+            // Keep the raw value when it is not a full URL.
+          }
+          await ctx.permission.assert({
+            sessionID: context.sessionID,
+            agent: context.agent,
+            source: { type: 'tool', messageID: context.messageID, id: context.id },
+            action: 'jaklyn.open',
+            resources: [url],
+            save,
+          });
+          return { content: JSON.stringify(await call('tab.open', { url })) };
+        },
+      });
+
+      editor.add({
+        name: 'click',
+        description: 'Click the first element matching a CSS selector in a Jaklyn tab.',
+        input: {
+          type: 'object',
+          properties: {
+            selector: { type: 'string', description: 'CSS selector of the element' },
+            id: { type: 'number', description: 'Tab id (default: active tab)' },
+          },
+          required: ['selector'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'jaklyn' },
+        execute: async (input, context) => {
+          const { selector } = input as { selector: string; id?: number };
+          await ctx.permission.assert({
+            sessionID: context.sessionID,
+            agent: context.agent,
+            source: { type: 'tool', messageID: context.messageID, id: context.id },
+            action: 'jaklyn.click',
+            resources: [selector],
+            save: [selector],
+          });
+          return {
+            content: JSON.stringify(await call('tab.click', { ...target(input as { id?: number }), selector })),
+          };
+        },
+      });
+
+      editor.add({
+        name: 'type',
+        description: 'Type text into the first element matching a CSS selector in a Jaklyn tab.',
+        input: {
+          type: 'object',
+          properties: {
+            selector: { type: 'string', description: 'CSS selector of the field' },
+            text: { type: 'string', description: 'Text to enter' },
+            id: { type: 'number', description: 'Tab id (default: active tab)' },
+          },
+          required: ['selector', 'text'],
+          additionalProperties: false,
+        },
+        options: { namespace: 'jaklyn' },
+        execute: async (input, context) => {
+          const { selector, text } = input as { selector: string; text: string; id?: number };
+          await ctx.permission.assert({
+            sessionID: context.sessionID,
+            agent: context.agent,
+            source: { type: 'tool', messageID: context.messageID, id: context.id },
+            action: 'jaklyn.type',
+            resources: [selector],
+            save: [selector],
+          });
+          return {
+            content: JSON.stringify(
+              await call('tab.type', { ...target(input as { id?: number }), selector, text }),
+            ),
+          };
+        },
+      });
     });
   },
 });
