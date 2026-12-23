@@ -290,12 +290,23 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
 
   els.tabCard.classList.remove('hidden');
 
-  // Under the tab, but never past the window edge - the text wraps inside.
+  // Under the tab, or beside a left strip, but never past the window edge -
+  // the width is capped and the text wraps inside.
   const rect = anchor.getBoundingClientRect();
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - els.tabCard.offsetWidth - 8));
+  const stripLeft = document.body.classList.contains('tabs-left');
+  const left = Math.max(
+    8,
+    Math.min(
+      stripLeft ? rect.right + 8 : rect.left,
+      window.innerWidth - els.tabCard.offsetWidth - 8,
+    ),
+  );
   const top = Math.max(
     8,
-    Math.min(rect.bottom + 6, window.innerHeight - els.tabCard.offsetHeight - 8),
+    Math.min(
+      stripLeft ? rect.top : rect.bottom + 6,
+      window.innerHeight - els.tabCard.offsetHeight - 8,
+    ),
   );
   els.tabCard.style.left = `${Math.round(left)}px`;
   els.tabCard.style.top = `${Math.round(top)}px`;

@@ -129,6 +129,7 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
   background: var(--bg-raised, #26282f);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   pointer-events: none;
+  overflow: hidden;
   font-size: 12px;
 }
 .tab-card-title {
@@ -139,6 +140,10 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
   text-overflow: ellipsis;
 }
 .tab-card-url {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   color: #9aa0b0;
   word-break: break-all;
 }
