@@ -137,7 +137,11 @@ async function chromeTest() {
     'chrome: hover card shows the full url',
     !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
   );
-  check('chrome: hover card sits under the tab', card.style.top === '46px', card.style.top);
+  check(
+    'chrome: hover card sits under the tab and inside the window',
+    card.style.top === '46px' && card.style.left === '816px',
+    `${card.style.top} ${card.style.left}`,
+  );
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
   check('chrome: hover card hides', card.classList.contains('hidden'));
 }
