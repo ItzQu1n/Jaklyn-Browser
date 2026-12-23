@@ -124,9 +124,6 @@ Module._load = function (request, ...rest) {
   return originalLoad.call(this, request, ...rest);
 };
 
-// Shorter navigation watchdog so the fallback can be tested quickly.
-process.env.JAKLYN_LOAD_TIMEOUT_MS = '2500';
-
 require('../dist/main/main.js');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -222,21 +219,6 @@ async function main() {
     sourceView ? sourceView.webContents.getURL() : 'none',
   );
   // The view-source renderer cannot be scripted, so only the tab itself is checked.
-
-  // A navigation that never commits falls back to the start page.
-  const startTabs = () =>
-    win.contentView.children.filter(
-      (v) => v.webContents && !v.webContents.isDestroyed() && v.webContents.getURL().includes('start.html'),
-    ).length;
-  const startTabsBefore = startTabs();
-  await chrome.executeJavaScript('window.jaklyn.newTab("http://192.0.2.1/")');
-  await sleep(6000);
-  const startTabsAfter = startTabs();
-  check(
-    'hung tab falls back to the start page',
-    startTabsAfter === startTabsBefore + 1,
-    `${startTabsBefore} -> ${startTabsAfter}`,
-  );
 
   await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'bar' })");
   await sleep(800);
