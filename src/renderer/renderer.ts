@@ -288,10 +288,17 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
   url.textContent = displayUrl(tab.url) || 'New Tab';
   els.tabCard.append(title, url);
 
-  const rect = anchor.getBoundingClientRect();
-  els.tabCard.style.left = `${Math.round(rect.left)}px`;
-  els.tabCard.style.top = `${Math.round(rect.bottom + 6)}px`;
   els.tabCard.classList.remove('hidden');
+
+  // Under the tab, but never past the window edge - the text wraps inside.
+  const rect = anchor.getBoundingClientRect();
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - els.tabCard.offsetWidth - 8));
+  const top = Math.max(
+    8,
+    Math.min(rect.bottom + 6, window.innerHeight - els.tabCard.offsetHeight - 8),
+  );
+  els.tabCard.style.left = `${Math.round(left)}px`;
+  els.tabCard.style.top = `${Math.round(top)}px`;
 }
 
 /** Flat speaker icon: waves when playing, a cross when muted. */

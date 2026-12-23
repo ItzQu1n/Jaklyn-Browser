@@ -122,7 +122,7 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
 #tab-card {
   position: fixed;
   z-index: 50;
-  max-width: 360px;
+  max-width: min(360px, calc(100vw - 24px));
   padding: 8px 10px;
   border: 1px solid #33363f;
   border-radius: 8px;
