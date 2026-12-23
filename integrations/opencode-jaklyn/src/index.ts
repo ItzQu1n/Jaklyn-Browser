@@ -2,6 +2,13 @@ import { Plugin } from '@opencode/plugin';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
+import { Jaklyn } from './rpc.js';
+
+interface TabInfo {
+  id: number;
+  title: string;
+  url: string;
+}
 
 /**
  * OpenCode tools for the Jaklyn browser.
@@ -59,6 +66,16 @@ function call(method: string, params: Record<string, unknown> = {}): Promise<unk
 export default Plugin.define({
   id: 'opencode-jaklyn',
   async setup(ctx) {
+    // The GUI half calls these over RPC; it has no socket access itself.
+    await ctx.rpc.register(Jaklyn, {
+      status: async () => (await call('status')) as Record<string, unknown>,
+      tabs: async () => ({ tabs: (await call('tabs.list')) as TabInfo[] }),
+      read: async (input) => {
+        const id = (input as { id?: number }).id;
+        return (await call('tab.read', id === undefined ? {} : { id })) as Record<string, unknown>;
+      },
+    });
+
     await ctx.tool.transform((editor) => {
       editor.namespace({
         name: 'jaklyn',

@@ -16,6 +16,16 @@ so there is no separate in-browser AI panel.
 | `jaklyn.click` | Click an element by CSS selector (permission prompt) |
 | `jaklyn.type` | Type into a field by CSS selector (permission prompt) |
 
+## GUI
+
+The package also has a GUI part (`gui/`, `./gui-experimental`): a **Jaklyn** panel in
+OpenCode Desktop's side region showing the open tabs and the active page's text, with
+a Refresh button. Toggle it with `mod+shift+J` or the "Jaklyn: Open panel" command.
+
+The GUI half has no socket access - it calls the server half over RPC
+(`Server.RpcAsync('jaklyn', 'tabs' | 'read')`, declared in `src/rpc.ts`), and the
+server half talks to the bridge. The GUI API is experimental (`contract = "1.22"`).
+
 ## Setup
 
 1. In Jaklyn: **Settings -> Features -> AI tools bridge** on. The browser then
