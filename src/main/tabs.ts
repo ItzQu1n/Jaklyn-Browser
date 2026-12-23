@@ -683,11 +683,6 @@ export class TabManager {
     wc.on('did-fail-load', (_event, code, _desc, _url, isMainFrame) => {
       if (!isMainFrame || code === -3) return; // -3 = dismissed/aborted
       tab.loading = false;
-      // A tab that never got anywhere falls back to the start page instead
-      // of staying blank.
-      if (!tab.url && !wc.isDestroyed()) {
-        void wc.loadFile(this.opts.startPage, { query: this.opts.getStartPageQuery?.() });
-      }
       this.emit();
     });
 
