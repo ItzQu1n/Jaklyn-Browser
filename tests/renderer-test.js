@@ -47,6 +47,7 @@ const defaultSettings = {
     privateMode: true,
     findBar: true,
     zoomMemory: true,
+    aiBridge: false,
   },
 };
 
@@ -804,6 +805,15 @@ async function settingsPanelTest() {
 
   doc.getElementById('run-setup').click();
   check('settings: run setup again', calls.some((c) => c[0] === 'openSetup'));
+
+  const bridgeToggle = doc.getElementById('feature-aiBridge');
+  bridgeToggle.checked = true;
+  bridgeToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: AI bridge toggle saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features?.aiBridge === true),
+  );
 
   const restoreMode = doc.getElementById('session-restore-mode');
   restoreMode.value = 'ask';

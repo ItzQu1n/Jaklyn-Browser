@@ -67,6 +67,7 @@
     { name: 'privateMode', el: $<HTMLInputElement>('feature-privateMode') },
     { name: 'findBar', el: $<HTMLInputElement>('feature-findBar') },
     { name: 'zoomMemory', el: $<HTMLInputElement>('feature-zoomMemory') },
+    { name: 'aiBridge', el: $<HTMLInputElement>('feature-aiBridge') },
   ];
 
   function buildFontOptions(): void {

@@ -314,6 +314,18 @@ export class TabManager {
     wc.setZoomLevel(applied);
   }
 
+  /** Title, URL and visible text of a tab (default: the active one), for AI tools. */
+  async readTab(
+    id?: number,
+  ): Promise<{ id: number; title: string; url: string; text: string } | null> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return null;
+    const text = await tab.view.webContents
+      .executeJavaScript('document.body ? document.body.innerText : ""')
+      .catch(() => '');
+    return { id: tab.id, title: tab.title, url: tab.url, text: String(text ?? '').slice(0, 20000) };
+  }
+
   findInPage(text: string, forward: boolean, findNext: boolean): void {
     const wc = this.activeTab()?.view.webContents;
     if (!wc) return;

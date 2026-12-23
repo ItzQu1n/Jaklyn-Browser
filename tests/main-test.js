@@ -193,3 +193,55 @@ test('session store clear removes the saved session', () => {
   assert.equal(store.load(), null);
   fs.rmSync(path.dirname(file), { recursive: true, force: true });
 });
+
+test('bridge dispatch allows only known methods', async () => {
+  const { dispatchBridge } = require(path.join(__dirname, '..', 'dist', 'main', 'bridge.js'));
+  const handlers = {
+    status: () => ({ ok: 1 }),
+    listTabs: () => [],
+    readTab: async () => ({ text: 'x' }),
+  };
+  assert.deepEqual(await dispatchBridge('status', {}, handlers), { ok: 1 });
+  await assert.rejects(() => dispatchBridge('evil.exec', {}, handlers), /Unknown method/);
+});
+
+test('bridge serves requests over a local socket', async () => {
+  const net = require('node:net');
+  const os = require('node:os');
+  const { startBridge } = require(path.join(__dirname, '..', 'dist', 'main', 'bridge.js'));
+  const socketPath = path.join(os.tmpdir(), `jaklyn-bridge-test-${process.pid}.sock`);
+
+  const server = await startBridge(socketPath, {
+    status: () => ({ name: 'Jaklyn' }),
+    listTabs: () => [],
+    readTab: async () => ({ text: 'hello' }),
+  });
+
+  const request = (payload) =>
+    new Promise((resolve, reject) => {
+      const socket = net.connect(socketPath);
+      let buffer = '';
+      socket.on('connect', () => socket.write(payload + '\n'));
+      socket.on('data', (chunk) => {
+        buffer += chunk;
+        if (buffer.includes('\n')) {
+          socket.end();
+          resolve(JSON.parse(buffer.trim()));
+        }
+      });
+      socket.on('error', reject);
+    });
+
+  const status = await request(JSON.stringify({ id: 7, method: 'status', params: {} }));
+  assert.deepEqual(status, { id: 7, ok: true, result: { name: 'Jaklyn' } });
+
+  const read = await request(JSON.stringify({ id: 8, method: 'tab.read', params: { id: 1 } }));
+  assert.deepEqual(read, { id: 8, ok: true, result: { text: 'hello' } });
+
+  const refused = await request(JSON.stringify({ id: 9, method: 'evil.exec', params: {} }));
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /Unknown method/);
+
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(socketPath, { force: true });
+});
