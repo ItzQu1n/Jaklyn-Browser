@@ -48,6 +48,10 @@ const defaultSettings = {
     findBar: true,
     zoomMemory: true,
     aiBridge: false,
+    devViewSource: true,
+    devLocalFiles: true,
+    devMobileEmulation: true,
+    devJsonViewer: true,
   },
 };
 
@@ -330,6 +334,10 @@ async function menuPanelTest() {
   calls.length = 0;
   clickAction('settings');
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
+
+  calls.length = 0;
+  clickAction('view-source');
+  check('menu: view source', calls.some((c) => c[0] === 'viewSource'));
 }
 
 async function startPageWallpaperTest() {
@@ -1101,7 +1109,7 @@ async function menuFeatureTest() {
   const { doc } = makeDom('menu.html', () => new Proxy({}, {
     get: (_t, name) => (...args) => {
       if (name === 'getSettings') {
-        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, history: false } });
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, history: false, devJsonViewer: false } });
       }
       return Promise.resolve();
     },
@@ -1110,6 +1118,7 @@ async function menuFeatureTest() {
   check(
     'features: disabled menu item hidden',
     doc.querySelector('[data-action="history"]').classList.contains('hidden') &&
+      doc.querySelector('[data-action="pretty-json"]').classList.contains('hidden') &&
       !doc.querySelector('[data-action="settings"]').classList.contains('hidden'),
   );
 }

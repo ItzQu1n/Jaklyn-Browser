@@ -144,6 +144,11 @@ export interface FeatureSettings {
   zoomMemory: boolean;
   /** Local socket that lets AI tools (the OpenCode plugin) read and drive the browser. */
   aiBridge: boolean;
+  /** Developer tools: view source, local files, device emulation, JSON viewer. */
+  devViewSource: boolean;
+  devLocalFiles: boolean;
+  devMobileEmulation: boolean;
+  devJsonViewer: boolean;
 }
 
 export type FeatureName = keyof FeatureSettings;
@@ -162,6 +167,10 @@ export const DEFAULT_FEATURES: FeatureSettings = {
   zoomMemory: true,
   // Opt-in: nothing listens unless the user turns the bridge on.
   aiBridge: false,
+  devViewSource: true,
+  devLocalFiles: true,
+  devMobileEmulation: true,
+  devJsonViewer: true,
 };
 
 /** Merge a stored/partial feature object over the defaults, ignoring invalid values. */
@@ -358,6 +367,14 @@ export interface JaklynApi {
   skipSetup(): Promise<void>;
   /** Reopen the setup wizard from settings. */
   openSetup(): Promise<void>;
+  /** Open the active page's source in a new tab. */
+  viewSource(): Promise<void>;
+  /** Pick a local file and open it as a tab. */
+  openLocalFile(): Promise<void>;
+  /** Toggle mobile device emulation for the active tab. */
+  toggleMobileEmulation(): Promise<boolean>;
+  /** Pretty-print the active page if it is JSON. */
+  prettyPrintJson(): Promise<string>;
   openDownloadedFile(path: string): Promise<void>;
   showDownloadedFile(path: string): Promise<void>;
   pauseDownload(id: string): Promise<void>;

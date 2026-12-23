@@ -113,6 +113,9 @@ Module._load = function (request, ...rest) {
           return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
         }
         if (prop === 'Menu') return menuStub;
+        // The real single-instance lock would make the harness quit while the
+        // user's browser is running.
+        if (prop === 'requestSingleInstanceLock') return () => true;
 
         return target[prop];
       },
@@ -203,6 +206,19 @@ async function main() {
   const activeTabView = win.contentView.children.find(
     (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
   );
+
+  // Developer tools: page source opens a view-source tab.
+  await chrome.executeJavaScript('window.jaklyn.viewSource()');
+  await sleep(1200);
+  const sourceView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().startsWith('view-source:'),
+  );
+  check(
+    'view source opens a source tab',
+    !!sourceView,
+    sourceView ? sourceView.webContents.getURL() : 'none',
+  );
+  // The view-source renderer cannot be scripted, so only the tab itself is checked.
 
   await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'bar' })");
   await sleep(800);

@@ -72,6 +72,7 @@ interface Tab {
   groupId: string | null;
   audible: boolean;
   muted: boolean;
+  emulating: boolean;
 }
 
 const GROUP_COLORS = ['#7cc4ff', '#ff8a80', '#ffd180', '#b9f6ca', '#d1c4e9', '#ff80ab'];
@@ -170,6 +171,7 @@ export class TabManager {
       groupId: null,
       audible: false,
       muted: false,
+      emulating: false,
     };
     this.tabs.set(id, tab);
     this.order.push(id);
@@ -313,6 +315,51 @@ export class TabManager {
     const level = nextZoomLevel(wc.getZoomLevel(), this.opts.zoomStore?.get(tab.url), delta);
     const applied = this.opts.zoomStore ? this.opts.zoomStore.set(tab.url, level) : level;
     wc.setZoomLevel(applied);
+  }
+
+  /** Open the active page's source in a new tab. */
+  viewSource(): void {
+    const tab = this.activeTab();
+    if (!tab || !/^https?:/i.test(tab.url)) return;
+    this.newTab(`view-source:${tab.url}`);
+  }
+
+  /** Toggle mobile device emulation on the active tab; returns the new state. */
+  toggleMobileEmulation(): boolean {
+    const tab = this.activeTab();
+    if (!tab) return false;
+    const wc = tab.view.webContents;
+    tab.emulating = !tab.emulating;
+    if (tab.emulating) {
+      wc.enableDeviceEmulation({
+        screenPosition: 'mobile',
+        screenSize: { width: 390, height: 844 },
+        viewPosition: { x: 0, y: 0 },
+        viewSize: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        scale: 1,
+      });
+    } else {
+      wc.disableDeviceEmulation();
+    }
+    return tab.emulating;
+  }
+
+  /** Pretty-print the active page when it is raw JSON; returns what happened. */
+  async prettyPrintJson(): Promise<string> {
+    const tab = this.activeTab();
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const raw = document.body ? document.body.innerText : '';
+      let data;
+      try { data = JSON.parse(raw); } catch { return 'not-json'; }
+      const pre = document.createElement('pre');
+      pre.style.cssText = 'margin:0;padding:16px;white-space:pre-wrap;word-break:break-word;font:13px monospace;color:#e8e9ee;background:#16171b;min-height:100vh';
+      pre.textContent = JSON.stringify(data, null, 2);
+      document.body.replaceChildren(pre);
+      return 'formatted';
+    })()`;
+    return String(await tab.view.webContents.executeJavaScript(script).catch(() => 'error'));
   }
 
   /** Navigate one tab (default: the active one), for AI tools. */
