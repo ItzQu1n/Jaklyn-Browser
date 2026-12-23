@@ -73,7 +73,12 @@ interface Tab {
   audible: boolean;
   muted: boolean;
   emulating: boolean;
+  /** Timer that recovers a navigation that never commits. */
+  watchdog: NodeJS.Timeout | null;
 }
+
+/** A load that has not committed after this long is considered hung. */
+const LOAD_TIMEOUT_MS = Number(process.env.JAKLYN_LOAD_TIMEOUT_MS) || 15_000;
 
 const GROUP_COLORS = ['#7cc4ff', '#ff8a80', '#ffd180', '#b9f6ca', '#d1c4e9', '#ff80ab'];
 
@@ -172,6 +177,7 @@ export class TabManager {
       audible: false,
       muted: false,
       emulating: false,
+      watchdog: null,
     };
     this.tabs.set(id, tab);
     this.order.push(id);
@@ -602,6 +608,10 @@ export class TabManager {
   private destroyTab(id: number): void {
     const tab = this.tabs.get(id);
     if (!tab) return;
+    if (tab.watchdog) {
+      clearTimeout(tab.watchdog);
+      tab.watchdog = null;
+    }
     this.win.contentView.removeChildView(tab.view);
     if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
     this.tabs.delete(id);
@@ -637,12 +647,39 @@ export class TabManager {
       return { action: 'deny' };
     });
 
+    const clearWatchdog = (): void => {
+      if (tab.watchdog) {
+        clearTimeout(tab.watchdog);
+        tab.watchdog = null;
+      }
+    };
+    const armWatchdog = (): void => {
+      clearWatchdog();
+      tab.watchdog = setTimeout(() => {
+        tab.watchdog = null;
+        if (wc.isDestroyed() || !tab.loading || tab.url) return;
+        // Nothing committed: stop the hung navigation and show the start page.
+        wc.stop();
+        void wc.loadFile(this.opts.startPage, { query: this.opts.getStartPageQuery?.() });
+      }, LOAD_TIMEOUT_MS);
+    };
+
     wc.on('did-start-loading', () => {
       tab.loading = true;
+      armWatchdog();
       this.emit();
     });
     wc.on('did-stop-loading', () => {
       tab.loading = false;
+      clearWatchdog();
+      this.emit();
+    });
+    wc.on('render-process-gone', () => {
+      clearWatchdog();
+      tab.loading = false;
+      if (!wc.isDestroyed()) {
+        void wc.loadFile(this.opts.startPage, { query: this.opts.getStartPageQuery?.() });
+      }
       this.emit();
     });
     wc.on('page-title-updated', (_event, title) => {
@@ -660,6 +697,10 @@ export class TabManager {
       this.emit();
     });
     wc.on('did-navigate', (_event, url) => {
+      if (tab.watchdog) {
+        clearTimeout(tab.watchdog);
+        tab.watchdog = null;
+      }
       tab.url = url;
       tab.favicon = null;
       wc.setZoomLevel(this.opts.zoomStore?.get(url) ?? 0);
