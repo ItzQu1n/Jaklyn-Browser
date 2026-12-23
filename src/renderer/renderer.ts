@@ -168,7 +168,7 @@ function renderTabs(): void {
       const audio = document.createElement('button');
       audio.className = 'audio-icon';
       audio.title = tab.muted ? 'Unmute tab' : 'Mute tab';
-      audio.textContent = tab.muted ? '🔇' : '🔊';
+      audio.append(speakerIcon(tab.muted));
       audio.addEventListener('click', (event) => {
         event.stopPropagation();
         void api.setTabMuted(tab.id, !tab.muted);
@@ -288,10 +288,49 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
   url.textContent = displayUrl(tab.url) || 'New Tab';
   els.tabCard.append(title, url);
 
-  const rect = anchor.getBoundingClientRect();
-  els.tabCard.style.left = `${Math.round(rect.left)}px`;
-  els.tabCard.style.top = `${Math.round(rect.bottom + 6)}px`;
   els.tabCard.classList.remove('hidden');
+
+  const rect = anchor.getBoundingClientRect();
+  const width = els.tabCard.offsetWidth;
+  const height = els.tabCard.offsetHeight;
+  const stripLeft = document.body.classList.contains('tabs-left');
+  const toolbar = document.getElementById('toolbar')?.getBoundingClientRect();
+
+  // Sit beside a vertical strip, otherwise below the whole chrome, never
+  // over the toolbar or past the window edge.
+  let left = stripLeft ? rect.right + 8 : rect.left;
+  let top = rect.bottom + 6;
+  if (!stripLeft && toolbar) top = Math.max(top, toolbar.bottom + 6);
+  left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+  top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
+
+  els.tabCard.style.left = `${Math.round(left)}px`;
+  els.tabCard.style.top = `${Math.round(top)}px`;
+}
+
+/** Flat speaker icon: waves when playing, a cross when muted. */
+function speakerIcon(muted: boolean): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const speaker = document.createElementNS(NS, 'path');
+  speaker.setAttribute('d', 'M2 6h2.5L8 3v10L4.5 10H2z');
+  speaker.setAttribute('fill', 'currentColor');
+  svg.append(speaker);
+
+  const mark = document.createElementNS(NS, 'path');
+  mark.setAttribute('fill', 'none');
+  mark.setAttribute('stroke', 'currentColor');
+  mark.setAttribute('stroke-width', '1.3');
+  mark.setAttribute('stroke-linecap', 'round');
+  mark.setAttribute('d', muted ? 'M10 6l4 4M14 6l-4 4' : 'M10 5.5a3.5 3.5 0 0 1 0 5');
+  svg.append(mark);
+
+  return svg;
 }
 
 /* ---------- events ---------- */
