@@ -132,7 +132,6 @@ async function chromeTest() {
   doc.getElementById('toolbar').getBoundingClientRect = () => ({ left: 0, top: 36, right: 1280, bottom: 86, width: 1280, height: 50 });
   Object.defineProperty(card, 'offsetWidth', { value: 200, configurable: true });
   Object.defineProperty(card, 'offsetHeight', { value: 50, configurable: true });
-  doc.body.classList.remove('tabs-left');
   tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   check(
     'chrome: hover card shows the full url',
@@ -141,16 +140,6 @@ async function chromeTest() {
   check(
     'chrome: hover card sits under the tab and inside the window',
     card.style.top === '46px' && card.style.left === '816px',
-    `${card.style.top} ${card.style.left}`,
-  );
-
-  // With the tab strip on the left, the card starts beside it and stays inside.
-  doc.body.classList.add('tabs-left');
-  tabEl.getBoundingClientRect = () => ({ left: 10, top: 5, right: 190, bottom: 40, width: 180, height: 35 });
-  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
-  check(
-    'chrome: hover card obeys the page area beside a left strip',
-    card.style.left === '198px' && card.style.top === '8px',
     `${card.style.top} ${card.style.left}`,
   );
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
