@@ -290,12 +290,25 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
 
   els.tabCard.classList.remove('hidden');
 
-  // Under the tab, but never past the window edge - the text wraps inside.
+  // The chrome renderer draws under the tab views. With a left strip only the
+  // strip itself is visible, so the card must fit inside it; otherwise it sits
+  // under the tab, capped to the window. Text wraps inside either way.
   const rect = anchor.getBoundingClientRect();
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - els.tabCard.offsetWidth - 8));
+  const stripLeft = document.body.classList.contains('tabs-left');
+  const strip = els.tabstrip.getBoundingClientRect();
+  const maxWidth = stripLeft
+    ? Math.max(80, strip.width - 16)
+    : Math.min(360, window.innerWidth - 16);
+  els.tabCard.style.maxWidth = `${Math.round(maxWidth)}px`;
+
+  const width = els.tabCard.offsetWidth;
+  const height = els.tabCard.offsetHeight;
+  const left = stripLeft
+    ? Math.max(8, Math.min(rect.left, strip.width - width - 8))
+    : Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
   const top = Math.max(
     8,
-    Math.min(rect.bottom + 6, window.innerHeight - els.tabCard.offsetHeight - 8),
+    Math.min(stripLeft ? rect.top : rect.bottom + 6, window.innerHeight - height - 8),
   );
   els.tabCard.style.left = `${Math.round(left)}px`;
   els.tabCard.style.top = `${Math.round(top)}px`;
