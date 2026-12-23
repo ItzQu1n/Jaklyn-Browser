@@ -93,6 +93,8 @@ let lastNormalDownloadCount = 0;
 let lastPrivateDownloadCount = 0;
 /** Guards against a double relaunch when the restart button fires twice. */
 let restarting = false;
+/** False until the startup restore attempt is over, so it cannot be overwritten. */
+let sessionRestored = false;
 /** Local socket for AI tools, running only while the aiBridge feature is on. */
 let bridgeServer: Server | null = null;
 
@@ -244,6 +246,16 @@ function createWindow(): AppWindow {
     startPage: path.join(__dirname, '../renderer/start.html'),
     onStateChanged: (tabState) => {
       win.webContents.send('state:update', tabState);
+      // Never let the startup state erase a saved session: until the restore
+      // attempt is over, and while a tab is still loading its first page
+      // (its URL is not known yet), an empty list says nothing about the user.
+      if (!sessionRestored) return;
+      if (
+        tabState.tabs.every((tab) => !/^https?:/i.test(tab.url)) &&
+        tabState.tabs.some((tab) => tab.loading)
+      ) {
+        return;
+      }
       if (!state.isPrivate && can('sessionRestore') && sessionStore) {
         const urls = tabState.tabs
           .map((tab) => tab.url)
@@ -1125,6 +1137,7 @@ app.whenReady().then(async () => {
   } else if (lastSession) {
     firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
   }
+  sessionRestored = true;
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
