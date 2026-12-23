@@ -245,3 +245,36 @@ test('bridge serves requests over a local socket', async () => {
   await new Promise((resolve) => server.close(resolve));
   fs.rmSync(socketPath, { force: true });
 });
+
+test('the jaklyn cli talks to the bridge', async () => {
+  const { execFile } = require('node:child_process');
+  const os = require('node:os');
+  const { startBridge } = require(path.join(__dirname, '..', 'dist', 'main', 'bridge.js'));
+  const socketPath = path.join(os.tmpdir(), `jaklyn-cli-test-${process.pid}.sock`);
+
+  const server = await startBridge(socketPath, {
+    status: () => ({ name: 'Jaklyn', tabs: 2 }),
+    listTabs: () => [{ id: 1, title: 'One', url: 'https://one.dev/' }],
+    readTab: async () => ({ title: 'One', text: 'hello from the page' }),
+  });
+
+  const run = (args) =>
+    new Promise((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [path.join(__dirname, '..', 'integrations', 'jaklyn-cli', 'jaklyn.js'), ...args],
+        { env: { ...process.env, JAKLYN_BRIDGE_SOCKET: socketPath } },
+        (error, stdout, stderr) => (error ? reject(new Error(stderr || error.message)) : resolve(stdout)),
+      );
+    });
+
+  try {
+    assert.match(await run(['status']), /Jaklyn/);
+    assert.match(await run(['tabs']), /One/);
+    assert.match(await run(['read']), /hello from the page/);
+    await assert.rejects(() => run(['evil']), /Unknown command/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(socketPath, { force: true });
+  }
+});
