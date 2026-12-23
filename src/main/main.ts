@@ -94,6 +94,19 @@ let restarting = false;
 
 const windows = new Set<AppWindow>();
 
+// A second copy would race the first one on settings.json and session.json,
+// silently overwriting the other's changes. Only one instance may run.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const existing = [...windows][0];
+    if (!existing) return;
+    if (existing.win.isMinimized()) existing.win.restore();
+    existing.win.focus();
+  });
+}
+
 // Settings are read before app startup so privacy switches can be applied in time.
 settings = new SettingsStore();
 if (!settings.get().googleServices) {

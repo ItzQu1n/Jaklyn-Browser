@@ -66,7 +66,8 @@
         height: 100%;
         object-fit: cover;
         z-index: -2;
-        /* Hidden until the media has a frame to show. */
+        /* Never a white box: dark behind the video until it has a frame. */
+        background: #16171b;
         opacity: 0;
       }
       .wallpaper.ready {
@@ -105,6 +106,7 @@
           video.playsInline = true;
           video.preload = 'auto';
           video.addEventListener('loadeddata', () => video.classList.add('ready'));
+          video.addEventListener('error', () => video.remove());
           video.addEventListener('canplay', () => {
             try {
               const played = video.play();
