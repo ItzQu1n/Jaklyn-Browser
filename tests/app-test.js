@@ -249,6 +249,27 @@ async function main() {
   await chrome.executeJavaScript('document.querySelector(".group-pill").click()');
   await sleep(300);
 
+  // Hover card: shown under the tab, inside the chrome band.
+  const hoverCard = await chrome.executeJavaScript(`(() => {
+    const tab = document.querySelector('.tab');
+    tab.dispatchEvent(new MouseEvent('mouseenter'));
+    const card = document.getElementById('tab-card');
+    const strip = document.getElementById('tabstrip').getBoundingClientRect();
+    const toolbar = document.getElementById('toolbar').getBoundingClientRect();
+    return {
+      hidden: card.classList.contains('hidden'),
+      top: parseFloat(card.style.top),
+      text: card.textContent,
+      chromeBottom: Math.max(strip.bottom, toolbar.bottom),
+    };
+  })()`);
+  check(
+    'tab hover card shown inside the chrome',
+    !hoverCard.hidden && hoverCard.text.length > 0 && hoverCard.top < hoverCard.chromeBottom,
+    JSON.stringify(hoverCard),
+  );
+  await chrome.executeJavaScript("document.querySelector('.tab').dispatchEvent(new MouseEvent('mouseleave'))");
+
   // Duplicate tab from the tab context menu.
   const tabsBeforeDuplicate = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
   await chrome.executeJavaScript(
