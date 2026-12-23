@@ -1074,6 +1074,10 @@ app.whenReady().then(async () => {
     extensionManager.restore();
   }
 
+  // Read the previous session before a window exists: opening one schedules a
+  // save of the fresh session, which would otherwise overwrite the file first.
+  const lastSession = can('sessionRestore') ? sessionStore.load() : null;
+
   registerIpc();
   const firstWindow = createWindow();
 
@@ -1104,7 +1108,6 @@ app.whenReady().then(async () => {
     }
   }
 
-  const lastSession = can('sessionRestore') ? sessionStore.load() : null;
   if (lastSession && currentSettings().sessionRestoreAsk) {
     const choice = await dialog.showMessageBox(firstWindow.win, {
       type: 'question',
