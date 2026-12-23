@@ -288,23 +288,10 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
   url.textContent = displayUrl(tab.url) || 'New Tab';
   els.tabCard.append(title, url);
 
-  els.tabCard.classList.remove('hidden');
-
   const rect = anchor.getBoundingClientRect();
-  const width = els.tabCard.offsetWidth;
-  const height = els.tabCard.offsetHeight;
-  const stripLeft = document.body.classList.contains('tabs-left');
-
-  // The chrome renderer draws *under* the tab views, so the card must stay
-  // in the chrome's visible band: beside a vertical strip, or right under
-  // the tab (overlapping the toolbar like a tooltip). Only clamp to the window.
-  let left = stripLeft ? rect.right + 8 : rect.left;
-  let top = stripLeft ? rect.top : rect.bottom + 6;
-  left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-  top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
-
-  els.tabCard.style.left = `${Math.round(left)}px`;
-  els.tabCard.style.top = `${Math.round(top)}px`;
+  els.tabCard.style.left = `${Math.round(rect.left)}px`;
+  els.tabCard.style.top = `${Math.round(rect.bottom + 6)}px`;
+  els.tabCard.classList.remove('hidden');
 }
 
 /** Flat speaker icon: waves when playing, a cross when muted. */

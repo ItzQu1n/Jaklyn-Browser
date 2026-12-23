@@ -179,3 +179,17 @@ test('google service hosts', () => {
   assert.equal(isGoogleServiceHost('notgoogle.com'), false);
   assert.ok(googleServiceFilterUrls().every((url) => url.startsWith('*://*.')));
 });
+
+test('session store clear removes the saved session', () => {
+  const { SessionStore } = require(path.join(__dirname, '..', 'dist', 'main', 'session-store.js'));
+  const file = path.join(__dirname, '..', '.test-session', 'clear.json');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  const store = new SessionStore(file, 10000);
+  store.save({ urls: ['https://a.dev/'], activeUrl: 'https://a.dev/' });
+  store.flush();
+  assert.ok(fs.existsSync(file));
+  store.clear();
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(store.load(), null);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});

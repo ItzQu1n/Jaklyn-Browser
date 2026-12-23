@@ -197,6 +197,8 @@ export interface Settings {
   googleServices: boolean;
   /** Optional browser features. */
   features: FeatureSettings;
+  /** Ask before restoring the last session instead of restoring it automatically. */
+  sessionRestoreAsk: boolean;
 }
 
 export interface CustomFont {
