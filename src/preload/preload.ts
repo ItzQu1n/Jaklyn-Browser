@@ -35,6 +35,10 @@ const api: JaklynApi = {
   zoomOut: () => ipcRenderer.invoke('zoom:out') as Promise<void>,
   zoomReset: () => ipcRenderer.invoke('zoom:reset') as Promise<void>,
   togglePin: (id: number) => ipcRenderer.invoke('tab:pin', id) as Promise<void>,
+  setTabMuted: (id: number, muted: boolean) =>
+    ipcRenderer.invoke('tab:mute', id, muted) as Promise<void>,
+  showClosedTabsMenu: (x: number, y: number) =>
+    ipcRenderer.invoke('tabs:closed-menu', x, y) as Promise<void>,
   openFind: () => ipcRenderer.invoke('find:open') as Promise<void>,
   findQuery: (text: string, forward: boolean, findNext: boolean) =>
     ipcRenderer.invoke('find:query', text, forward, findNext) as Promise<void>,

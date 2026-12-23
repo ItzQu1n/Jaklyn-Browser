@@ -215,6 +215,10 @@ export interface TabState {
   canGoForward: boolean;
   pinned: boolean;
   groupId: string | null;
+  /** Whether the tab is currently playing audio. */
+  audible: boolean;
+  /** Whether the tab's audio is muted. */
+  muted: boolean;
 }
 
 /** A tab group shown as a colored pill in the tab strip. */
@@ -300,6 +304,9 @@ export interface JaklynApi {
   zoomOut(): Promise<void>;
   zoomReset(): Promise<void>;
   togglePin(id: number): Promise<void>;
+  setTabMuted(id: number, muted: boolean): Promise<void>;
+  /** Menu of recently closed tabs at the given screen position. */
+  showClosedTabsMenu(x: number, y: number): Promise<void>;
   openFind(): Promise<void>;
   findQuery(text: string, forward: boolean, findNext: boolean): Promise<void>;
   findStop(): Promise<void>;

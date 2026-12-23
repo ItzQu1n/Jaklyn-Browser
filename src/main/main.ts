@@ -406,6 +406,7 @@ function showTabMenu(state: AppWindow, tabId: number, x: number, y: number): voi
 
   const template: MenuItemConstructorOptions[] = [
     { label: tab.pinned ? 'Unpin tab' : 'Pin tab', click: () => state.tabs.togglePin(tabId) },
+    { label: 'Duplicate tab', click: () => state.tabs.duplicateTab(tabId) },
     ...groupItems,
     { type: 'separator' as const },
     { label: 'Close tab', click: () => state.tabs.closeTab(tabId) },
@@ -775,6 +776,24 @@ function registerIpc(): void {
   ipcMain.handle('zoom:out', (event) => windowFor(event.sender)?.tabs.zoom(-1));
   ipcMain.handle('zoom:reset', (event) => windowFor(event.sender)?.tabs.zoom(0));
   ipcMain.handle('tab:pin', (event, id: number) => windowFor(event.sender)?.tabs.togglePin(id));
+  ipcMain.handle('tab:mute', (event, id: number, muted: boolean) =>
+    windowFor(event.sender)?.tabs.setMuted(id, muted),
+  );
+  ipcMain.handle('tabs:closed-menu', (event, x: number, y: number) => {
+    const state = windowFor(event.sender);
+    if (!state) return;
+    const closed = state.tabs.getClosedTabs().slice(0, 10);
+    if (closed.length === 0) return;
+    const template: MenuItemConstructorOptions[] = closed.map((entry, index) => ({
+      label: entry.title || entry.url,
+      click: () => state.tabs.reopenClosedTabAt(index),
+    }));
+    Menu.buildFromTemplate(template).popup({
+      window: state.win,
+      x: Math.round(x),
+      y: Math.round(y),
+    });
+  });
   ipcMain.handle('find:query', (event, text: string, forward: boolean, findNext: boolean) =>
     windowFor(event.sender)?.tabs.findInPage(text, forward, findNext),
   );

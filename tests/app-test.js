@@ -249,6 +249,38 @@ async function main() {
   await chrome.executeJavaScript('document.querySelector(".group-pill").click()');
   await sleep(300);
 
+  // Duplicate tab from the tab context menu.
+  const tabsBeforeDuplicate = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  await chrome.executeJavaScript(
+    'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 30 }))',
+  );
+  await sleep(400);
+  lastMenuTemplate.find((item) => item.label === 'Duplicate tab')?.click();
+  await sleep(600);
+  check(
+    'duplicate tab from menu',
+    (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === tabsBeforeDuplicate + 1,
+  );
+
+  // Recently closed: close an https tab, then right-click the empty strip.
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await sleep(900);
+  await chrome.executeJavaScript('[...document.querySelectorAll(".tab")].at(-1).querySelector(".close").click()');
+  await sleep(600);
+  lastMenuTemplate = null;
+  await chrome.executeJavaScript(
+    'document.getElementById("tabstrip").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 500, clientY: 20 }))',
+  );
+  await sleep(400);
+  check('recently closed menu lists tabs', Array.isArray(lastMenuTemplate) && lastMenuTemplate.length > 0);
+  const tabsBeforeReopen = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  lastMenuTemplate?.[0]?.click();
+  await sleep(700);
+  check(
+    'recently closed reopens the tab',
+    (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === tabsBeforeReopen + 1,
+  );
+
   // Zoom in and reset.
   await chrome.executeJavaScript(
     'document.dispatchEvent(new KeyboardEvent("keydown", { key: "=", ctrlKey: true, bubbles: true }))',

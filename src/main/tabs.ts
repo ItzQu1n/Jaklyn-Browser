@@ -58,6 +58,7 @@ export interface TabManagerOptions {
 
 interface ClosedTab {
   url: string;
+  title: string;
 }
 
 interface Tab {
@@ -69,6 +70,8 @@ interface Tab {
   loading: boolean;
   pinned: boolean;
   groupId: string | null;
+  audible: boolean;
+  muted: boolean;
 }
 
 const GROUP_COLORS = ['#7cc4ff', '#ff8a80', '#ffd180', '#b9f6ca', '#d1c4e9', '#ff80ab'];
@@ -138,6 +141,8 @@ export class TabManager {
         canGoForward: history.canGoForward(),
         pinned: tab.pinned,
         groupId: tab.groupId,
+        audible: tab.audible,
+        muted: tab.muted,
       };
     });
   }
@@ -163,6 +168,8 @@ export class TabManager {
       loading: false,
       pinned: false,
       groupId: null,
+      audible: false,
+      muted: false,
     };
     this.tabs.set(id, tab);
     this.order.push(id);
@@ -187,7 +194,7 @@ export class TabManager {
 
     const index = this.order.indexOf(id);
     if (/^https?:/i.test(tab.url)) {
-      this.closedTabs.push({ url: tab.url });
+      this.closedTabs.push({ url: tab.url, title: tab.title });
       if (this.closedTabs.length > 25) this.closedTabs.shift();
       this.opts.onTabClosed?.(tab.url);
     }
@@ -331,6 +338,44 @@ export class TabManager {
   reopenClosedTab(): void {
     const entry = this.closedTabs.pop();
     if (entry) this.newTab(entry.url);
+  }
+
+  /** Closed tabs, newest first, for the recently-closed menu. */
+  getClosedTabs(): ClosedTab[] {
+    return [...this.closedTabs].reverse();
+  }
+
+  /** Reopen one entry of getClosedTabs() by its index (newest first). */
+  reopenClosedTabAt(index: number): void {
+    const position = this.closedTabs.length - 1 - index;
+    const entry = this.closedTabs[position];
+    if (!entry) return;
+    this.closedTabs.splice(position, 1);
+    this.newTab(entry.url);
+  }
+
+  /** Open a copy of a tab right after the original and activate it. */
+  duplicateTab(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    const index = this.order.indexOf(id);
+    const before = new Set(this.tabs.keys());
+    this.newTab(/^https?:/i.test(tab.url) ? tab.url : undefined);
+
+    const created = [...this.tabs.keys()].find((other) => !before.has(other));
+    if (created === undefined) return;
+    this.order = this.order.filter((other) => other !== created);
+    this.order.splice(index + 1, 0, created);
+    this.emit();
+  }
+
+  /** Mute or unmute a tab's audio. */
+  setMuted(id: number, muted: boolean): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    tab.view.webContents.setAudioMuted(muted);
+    tab.muted = muted;
+    this.emit();
   }
 
   /** Replace all tabs with a restored session. */
@@ -496,6 +541,11 @@ export class TabManager {
     });
     wc.on('page-favicon-updated', (_event, favicons) => {
       tab.favicon = favicons[0] ?? null;
+      this.emit();
+    });
+    wc.on('audio-state-changed', () => {
+      tab.audible = wc.isCurrentlyAudible();
+      tab.muted = wc.isAudioMuted();
       this.emit();
     });
     wc.on('did-navigate', (_event, url) => {

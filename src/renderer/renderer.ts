@@ -11,6 +11,8 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 
 const els = {
   tabs: $<HTMLDivElement>('tabs'),
+  tabstrip: $<HTMLDivElement>('tabstrip'),
+  tabCard: $<HTMLDivElement>('tab-card'),
   newTab: $<HTMLButtonElement>('new-tab'),
   back: $<HTMLButtonElement>('back'),
   forward: $<HTMLButtonElement>('forward'),
@@ -26,6 +28,7 @@ const els = {
 };
 
 let bookmarksDisplay: BookmarkDisplay = 'panel';
+let privateUi = false;
 let features: FeatureSettings | undefined;
 const featureOn = (name: FeatureName): boolean => features?.[name] !== false;
 
@@ -161,6 +164,20 @@ function renderTabs(): void {
       el.append(close);
     }
 
+    if (tab.audible || tab.muted) {
+      const audio = document.createElement('button');
+      audio.className = 'audio-icon';
+      audio.title = tab.muted ? 'Unmute tab' : 'Mute tab';
+      audio.textContent = tab.muted ? '🔇' : '🔊';
+      audio.addEventListener('click', (event) => {
+        event.stopPropagation();
+        void api.setTabMuted(tab.id, !tab.muted);
+      });
+      el.append(audio);
+    }
+
+    el.addEventListener('mouseenter', () => showTabCard(tab, el));
+    el.addEventListener('mouseleave', () => els.tabCard.classList.add('hidden'));
     el.addEventListener('click', () => void api.activateTab(tab.id));
     el.addEventListener('contextmenu', (event) => {
       event.preventDefault();
@@ -250,18 +267,51 @@ function applyState(state: TabListState): void {
   activeId = state.activeId;
   renderTabs();
   renderToolbar();
+  updateWindowTitle();
+}
+
+/** The window title follows the active tab (and marks private windows). */
+function updateWindowTitle(): void {
+  const tab = activeTab();
+  const base = tab && !isStartPage(tab.url) ? tab.title || tab.url : 'Jaklyn Browser';
+  document.title = privateUi ? `Private - ${base}` : base;
+}
+
+function showTabCard(tab: TabState, anchor: HTMLElement): void {
+  els.tabCard.replaceChildren();
+
+  const title = document.createElement('div');
+  title.className = 'tab-card-title';
+  title.textContent = tab.title || 'New Tab';
+  const url = document.createElement('div');
+  url.className = 'tab-card-url';
+  url.textContent = displayUrl(tab.url) || 'New Tab';
+  els.tabCard.append(title, url);
+
+  const rect = anchor.getBoundingClientRect();
+  els.tabCard.style.left = `${Math.round(rect.left)}px`;
+  els.tabCard.style.top = `${Math.round(rect.bottom + 6)}px`;
+  els.tabCard.classList.remove('hidden');
 }
 
 /* ---------- events ---------- */
 
 function setPrivateUi(isPrivate: boolean): void {
+  privateUi = isPrivate;
   document.body.classList.toggle('private-window', isPrivate);
-  document.title = isPrivate ? 'Jaklyn Browser (Private)' : 'Jaklyn Browser';
+  updateWindowTitle();
 }
 
 void api.isPrivateMode().then(setPrivateUi);
 
 els.newTab.addEventListener('click', () => void api.newTab());
+
+// Right-click on the empty tab strip: the recently closed tabs.
+els.tabstrip.addEventListener('contextmenu', (event) => {
+  if ((event.target as HTMLElement).closest('.tab')) return;
+  event.preventDefault();
+  void api.showClosedTabsMenu(event.clientX, event.clientY);
+});
 
 els.back.addEventListener('click', () => void api.back());
 els.forward.addEventListener('click', () => void api.forward());
