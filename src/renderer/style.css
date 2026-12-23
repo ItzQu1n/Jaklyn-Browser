@@ -119,6 +119,38 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
   display: none !important;
 }
 
+#tab-card {
+  position: fixed;
+  z-index: 50;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid #33363f;
+  border-radius: 8px;
+  background: var(--bg-raised, #26282f);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  font-size: 12px;
+}
+.tab-card-title {
+  margin-bottom: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab-card-url {
+  color: #9aa0b0;
+  word-break: break-all;
+}
+.audio-icon {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 #bookmarks-bar.hidden {
   display: none;
 }

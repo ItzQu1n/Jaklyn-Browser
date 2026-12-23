@@ -122,6 +122,46 @@ async function chromeTest() {
   check('chrome: extension action opens popup', calls.some((c) => c[0] === 'openExtensionPopup' && c[1] === 'ext-1'));
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+
+  check('chrome: window title follows the active tab', doc.title === 'T');
+
+  const tabEl = doc.querySelector('.tab');
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
+  const card = doc.getElementById('tab-card');
+  check(
+    'chrome: hover card shows the full url',
+    !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
+  );
+  tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
+  check('chrome: hover card hides', card.classList.contains('hidden'));
+}
+
+async function audioIndicatorTest() {
+  const calls = [];
+  const { window, doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [{ id: 3, title: 'Music', url: 'https://music.example', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: false, groupId: null, audible: true, muted: false }],
+          activeId: 3,
+          downloads: [],
+          bookmarks: [],
+        });
+      }
+      if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  const icon = doc.querySelector('.audio-icon');
+  check('chrome: audible tab shows the audio icon', !!icon);
+  icon?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check(
+    'chrome: audio icon mutes the tab',
+    calls.some((c) => c[0] === 'setTabMuted' && c[1] === 3 && c[2] === true),
+  );
 }
 
 async function pinnedTabTest() {
@@ -1053,6 +1093,7 @@ async function setupTest() {
 (async () => {
   await chromeTest();
   await pinnedTabTest();
+  await audioIndicatorTest();
   await findPanelTest();
   await tabGroupsTest();
   await menuPanelTest();
