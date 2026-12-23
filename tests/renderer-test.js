@@ -126,11 +126,28 @@ async function chromeTest() {
   check('chrome: window title follows the active tab', doc.title === 'T');
 
   const tabEl = doc.querySelector('.tab');
-  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   const card = doc.getElementById('tab-card');
+  tabEl.getBoundingClientRect = () => ({ left: 1000, top: 5, right: 1100, bottom: 40, width: 100, height: 35 });
+  doc.getElementById('toolbar').getBoundingClientRect = () => ({ left: 0, top: 36, right: 1280, bottom: 86, width: 1280, height: 50 });
+  Object.defineProperty(card, 'offsetWidth', { value: 200, configurable: true });
+  Object.defineProperty(card, 'offsetHeight', { value: 50, configurable: true });
+  doc.body.classList.remove('tabs-left');
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   check(
     'chrome: hover card shows the full url',
     !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
+  );
+  check(
+    'chrome: hover card clears the chrome and the window edge',
+    card.style.top === '92px' && card.style.left === '816px',
+    `${card.style.top} ${card.style.left}`,
+  );
+  doc.body.classList.add('tabs-left');
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
+  check(
+    'chrome: hover card sits beside a left strip',
+    card.style.top === '46px' && card.style.left === '816px',
+    `${card.style.top} ${card.style.left}`,
   );
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
   check('chrome: hover card hides', card.classList.contains('hidden'));
@@ -156,7 +173,7 @@ async function audioIndicatorTest() {
   }));
   await tick();
   const icon = doc.querySelector('.audio-icon');
-  check('chrome: audible tab shows the audio icon', !!icon);
+  check('chrome: audible tab shows the audio icon', !!icon && !!icon.querySelector('svg'));
   icon?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   check(
     'chrome: audio icon mutes the tab',
