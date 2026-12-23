@@ -45,6 +45,20 @@ export class SessionStore {
     }, this.delay);
   }
 
+  /** Forget the saved session (e.g. when the user starts fresh). */
+  clear(): void {
+    this.pending = null;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    try {
+      fs.rmSync(this.file, { force: true });
+    } catch (error) {
+      console.error('Failed to clear session:', error);
+    }
+  }
+
   /** Write any pending state immediately. */
   flush(): void {
     if (!this.timer && !this.pending) return;

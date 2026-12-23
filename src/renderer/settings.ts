@@ -54,12 +54,12 @@
     reset: $<HTMLButtonElement>('reset'),
     googleServices: $<HTMLInputElement>('google-services'),
     runSetup: $<HTMLButtonElement>('run-setup'),
+    sessionRestoreMode: $<HTMLSelectElement>('session-restore-mode'),
   };
 
   const FEATURE_INPUTS: Array<{ name: FeatureName; el: HTMLInputElement }> = [
     { name: 'tabGroups', el: $<HTMLInputElement>('feature-tabGroups') },
     { name: 'verticalTabs', el: $<HTMLInputElement>('feature-verticalTabs') },
-    { name: 'sessionRestore', el: $<HTMLInputElement>('feature-sessionRestore') },
     { name: 'bookmarks', el: $<HTMLInputElement>('feature-bookmarks') },
     { name: 'downloads', el: $<HTMLInputElement>('feature-downloads') },
     { name: 'history', el: $<HTMLInputElement>('feature-history') },
@@ -108,6 +108,11 @@
     els.tabStripPosition.value = settings.tabStripPosition;
     els.bookmarkDisplay.value = settings.bookmarksDisplay;
     els.googleServices.checked = settings.googleServices;
+    els.sessionRestoreMode.value = !settings.features.sessionRestore
+      ? 'off'
+      : settings.sessionRestoreAsk
+        ? 'ask'
+        : 'auto';
     for (const { name, el } of FEATURE_INPUTS) el.checked = settings.features[name];
     els.tabStripPosition.closest('.row')?.classList.toggle('hidden', !settings.features.verticalTabs);
     buildFontOptions();
@@ -195,6 +200,13 @@
     );
   }
   els.runSetup.addEventListener('click', () => void api.openSetup());
+  els.sessionRestoreMode.addEventListener('change', () => {
+    const mode = els.sessionRestoreMode.value;
+    queueUpdate({
+      features: { ...settings.features, sessionRestore: mode !== 'off' },
+      sessionRestoreAsk: mode === 'ask',
+    });
+  });
 
   // Settings tabs
   const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn')];

@@ -25,6 +25,7 @@ const DEFAULTS: Settings = {
   setupComplete: false,
   googleServices: true,
   features: DEFAULT_FEATURES,
+  sessionRestoreAsk: false,
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -94,6 +95,7 @@ export class SettingsStore {
         this.values.features = normalizeFeatures(raw.features as Partial<FeatureSettings> | undefined);
         if (typeof raw.googleServices === 'boolean') this.values.googleServices = raw.googleServices;
         if (typeof raw.setupComplete === 'boolean') this.values.setupComplete = raw.setupComplete;
+        if (typeof raw.sessionRestoreAsk === 'boolean') this.values.sessionRestoreAsk = raw.sessionRestoreAsk;
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -139,6 +141,7 @@ export class SettingsStore {
       setupComplete: this.values.setupComplete,
       googleServices: this.values.googleServices,
       features: { ...this.values.features },
+      sessionRestoreAsk: this.values.sessionRestoreAsk,
     };
   }
 
@@ -211,6 +214,9 @@ export class SettingsStore {
     }
     if (typeof patch.googleServices === 'boolean') this.values.googleServices = patch.googleServices;
     if (typeof patch.setupComplete === 'boolean') this.values.setupComplete = patch.setupComplete;
+    if (typeof patch.sessionRestoreAsk === 'boolean') {
+      this.values.sessionRestoreAsk = patch.sessionRestoreAsk;
+    }
     this.save();
     return this.get();
   }

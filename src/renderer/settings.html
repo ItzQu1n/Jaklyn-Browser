@@ -259,8 +259,12 @@
           <input id="feature-verticalTabs" type="checkbox" />
         </div>
         <div class="row">
-          <label for="feature-sessionRestore">Session restore</label>
-          <input id="feature-sessionRestore" type="checkbox" />
+          <label for="session-restore-mode">Session restore</label>
+          <select id="session-restore-mode">
+            <option value="auto">Restore automatically</option>
+            <option value="ask">Ask on startup</option>
+            <option value="off">Off</option>
+          </select>
         </div>
         <div class="row">
           <label for="feature-bookmarks">Bookmarks</label>

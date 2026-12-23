@@ -661,6 +661,7 @@ function currentSettings(): Settings {
       setupComplete: true,
       googleServices: true,
       features: DEFAULT_FEATURES,
+      sessionRestoreAsk: false,
     }
   );
 }
@@ -981,7 +982,7 @@ function registerIpc(): void {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
 
   history = new HistoryStore();
@@ -1031,7 +1032,23 @@ app.whenReady().then(() => {
   const firstWindow = createWindow();
 
   const lastSession = can('sessionRestore') ? sessionStore.load() : null;
-  if (lastSession) firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
+  if (lastSession && currentSettings().sessionRestoreAsk) {
+    const choice = await dialog.showMessageBox(firstWindow.win, {
+      type: 'question',
+      buttons: ['Restore tabs', 'Start fresh'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'Restore your tabs?',
+      message: `Jaklyn has ${lastSession.urls.length} tab(s) from your last session.`,
+    });
+    if (choice.response === 0) {
+      firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
+    } else {
+      sessionStore.clear();
+    }
+  } else if (lastSession) {
+    firstWindow.tabs.restoreTabs(lastSession.urls, lastSession.activeUrl);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

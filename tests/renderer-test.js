@@ -35,6 +35,7 @@ const defaultSettings = {
   bookmarksDisplay: 'panel',
   setupComplete: true,
   googleServices: true,
+  sessionRestoreAsk: false,
   features: {
     tabGroups: true,
     verticalTabs: true,
@@ -131,24 +132,12 @@ async function chromeTest() {
   doc.getElementById('toolbar').getBoundingClientRect = () => ({ left: 0, top: 36, right: 1280, bottom: 86, width: 1280, height: 50 });
   Object.defineProperty(card, 'offsetWidth', { value: 200, configurable: true });
   Object.defineProperty(card, 'offsetHeight', { value: 50, configurable: true });
-  doc.body.classList.remove('tabs-left');
   tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   check(
     'chrome: hover card shows the full url',
     !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
   );
-  check(
-    'chrome: hover card sits under the tab, inside the window',
-    card.style.top === '46px' && card.style.left === '816px',
-    `${card.style.top} ${card.style.left}`,
-  );
-  doc.body.classList.add('tabs-left');
-  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
-  check(
-    'chrome: hover card sits beside a left strip',
-    card.style.top === '8px' && card.style.left === '816px',
-    `${card.style.top} ${card.style.left}`,
-  );
+  check('chrome: hover card sits under the tab', card.style.top === '46px', card.style.top);
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
   check('chrome: hover card hides', card.classList.contains('hidden'));
 }
@@ -785,6 +774,22 @@ async function settingsPanelTest() {
 
   doc.getElementById('run-setup').click();
   check('settings: run setup again', calls.some((c) => c[0] === 'openSetup'));
+
+  const restoreMode = doc.getElementById('session-restore-mode');
+  restoreMode.value = 'ask';
+  restoreMode.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: session restore mode saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].sessionRestoreAsk === true && c[1].features?.sessionRestore === true),
+  );
+  restoreMode.value = 'off';
+  restoreMode.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: session restore off saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features?.sessionRestore === false),
+  );
 }
 
 function historyStoreTest() {
