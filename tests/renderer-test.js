@@ -350,6 +350,11 @@ async function startPageWallpaperTest() {
   check('start page: video hidden until it has a frame', !!video && !video.classList.contains('ready'));
   video.dispatchEvent(new videoDom.window.Event('loadeddata'));
   check('start page: video shown once loaded', video.classList.contains('ready'));
+  video.dispatchEvent(new videoDom.window.Event('error'));
+  check(
+    'start page: broken video removed instead of painted',
+    !videoDom.window.document.querySelector('video.wallpaper'),
+  );
   check(
     'start page: dark background behind the wallpaper',
     videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor === 'rgb(22, 23, 27)',
