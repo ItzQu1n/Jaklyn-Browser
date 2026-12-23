@@ -138,15 +138,15 @@ async function chromeTest() {
     !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
   );
   check(
-    'chrome: hover card clears the chrome and the window edge',
-    card.style.top === '92px' && card.style.left === '816px',
+    'chrome: hover card sits under the tab, inside the window',
+    card.style.top === '46px' && card.style.left === '816px',
     `${card.style.top} ${card.style.left}`,
   );
   doc.body.classList.add('tabs-left');
   tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
   check(
     'chrome: hover card sits beside a left strip',
-    card.style.top === '46px' && card.style.left === '816px',
+    card.style.top === '8px' && card.style.left === '816px',
     `${card.style.top} ${card.style.left}`,
   );
   tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));

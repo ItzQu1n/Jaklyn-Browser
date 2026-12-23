@@ -294,13 +294,12 @@ function showTabCard(tab: TabState, anchor: HTMLElement): void {
   const width = els.tabCard.offsetWidth;
   const height = els.tabCard.offsetHeight;
   const stripLeft = document.body.classList.contains('tabs-left');
-  const toolbar = document.getElementById('toolbar')?.getBoundingClientRect();
 
-  // Sit beside a vertical strip, otherwise below the whole chrome, never
-  // over the toolbar or past the window edge.
+  // The chrome renderer draws *under* the tab views, so the card must stay
+  // in the chrome's visible band: beside a vertical strip, or right under
+  // the tab (overlapping the toolbar like a tooltip). Only clamp to the window.
   let left = stripLeft ? rect.right + 8 : rect.left;
-  let top = rect.bottom + 6;
-  if (!stripLeft && toolbar) top = Math.max(top, toolbar.bottom + 6);
+  let top = stripLeft ? rect.top : rect.bottom + 6;
   left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
   top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
 
