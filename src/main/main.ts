@@ -67,6 +67,7 @@ import type { Server } from 'net';
 import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
+import { shouldConfirmClose } from './quit-guard';
 import { ScrollStore } from './scroll';
 import { ZoomStore } from './zoom';
 
@@ -78,6 +79,8 @@ interface AppWindow {
   isPrivate: boolean;
   popupExtensionId: string | null;
   popupContentSize: { width: number; height: number } | null;
+  /** True once the user confirmed closing this window past the quit guard. */
+  closeConfirmed: boolean;
 }
 
 let settings: SettingsStore | null = null;
@@ -239,6 +242,7 @@ function createWindow(): AppWindow {
     isPrivate: false,
     popupExtensionId: null,
     popupContentSize: null,
+    closeConfirmed: false,
   };
   windows.add(state);
 
@@ -348,8 +352,33 @@ function createWindow(): AppWindow {
   };
 
   // Write the session out whenever the window closes, so a crash or a kill
-  // after this point cannot lose the open tabs.
-  win.on('close', () => sessionStore?.flush());
+  // after this point cannot lose the open tabs. With many tabs open, ask
+  // first (U9) so one misclick cannot wipe the window.
+  win.on('close', (event) => {
+    sessionStore?.flush();
+    if (state.closeConfirmed || restarting) return;
+    const tabCount = state.tabs
+      .getStates()
+      .filter((tab) => /^https?:/i.test(tab.url)).length;
+    if (!shouldConfirmClose(tabCount, can('quitGuard'))) return;
+    event.preventDefault();
+    void dialog
+      .showMessageBox(win, {
+        type: 'question',
+        buttons: ['Close tabs', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Close Jaklyn?',
+        message: `Close ${tabCount} tabs?`,
+      })
+      .then(({ response }) => {
+        if (response === 0 && !win.isDestroyed()) {
+          state.closeConfirmed = true;
+          win.close();
+        }
+      })
+      .catch(() => {});
+  });
 
   win.on('resize', relayout);
   win.on('maximize', relayout);
