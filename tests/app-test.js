@@ -93,6 +93,10 @@ const httpsStub = {
 };
 
 let lastMenuTemplate = null;
+
+// Configurable native message box (quit-guard checks below).
+let messageBoxResponse = 1;
+const messageBoxCalls = [];
 const menuStub = {
   setApplicationMenu: () => {},
   buildFromTemplate: (template) => ({
@@ -110,7 +114,13 @@ Module._load = function (request, ...rest) {
         if (prop === 'BrowserWindow') return HeadlessWindow;
         if (prop === 'WebContentsView') return HeadlessView;
         if (prop === 'dialog') {
-          return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
+          return {
+            showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }),
+            showMessageBox: async (_win, options) => {
+              messageBoxCalls.push(options);
+              return { response: messageBoxResponse };
+            },
+          };
         }
         if (prop === 'Menu') return menuStub;
         // The real single-instance lock would make the harness quit while the
@@ -806,6 +816,48 @@ async function main() {
   } finally {
     tallServer.close();
   }
+
+  // Quit guard (U9): no prompt at 4 tabs, prompt at 5, confirm bypasses after.
+  // A harness listener prevents every test close from destroying the window.
+  win.on('close', (event) => event.preventDefault());
+  const httpTabCount = () =>
+    win.contentView.children.filter(
+      (v) =>
+        typeof v.webContents !== 'undefined' &&
+        !v.webContents.isDestroyed() &&
+        /^https?:/i.test(v.webContents.getURL()),
+    ).length;
+  while (httpTabCount() > 4) {
+    await chrome.executeJavaScript('[...document.querySelectorAll(".tab .close")].pop().click()');
+    await sleep(400);
+  }
+  while (httpTabCount() < 4) {
+    await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+    await sleep(500);
+  }
+  messageBoxCalls.length = 0;
+  win.close();
+  await sleep(700);
+  check('no quit prompt below five tabs', messageBoxCalls.length === 0 && !win.isDestroyed(), String(messageBoxCalls.length));
+
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await waitFor(async () => httpTabCount() === 5);
+  messageBoxResponse = 1; // Cancel
+  win.close();
+  await sleep(700);
+  check(
+    'quit prompt at five tabs',
+    messageBoxCalls.length === 1 && String(messageBoxCalls[0].message).includes('5') && !win.isDestroyed(),
+    JSON.stringify(messageBoxCalls.map((c) => c.message)),
+  );
+
+  messageBoxResponse = 0; // Close tabs
+  win.close();
+  await sleep(700);
+  check('confirming close asks only once', messageBoxCalls.length === 2, String(messageBoxCalls.length));
+  win.close();
+  await sleep(500);
+  check('confirmed window does not prompt again', messageBoxCalls.length === 2 && !win.isDestroyed(), String(messageBoxCalls.length));
 
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');

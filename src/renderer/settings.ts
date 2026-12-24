@@ -68,6 +68,7 @@
     { name: 'findBar', el: $<HTMLInputElement>('feature-findBar') },
     { name: 'zoomMemory', el: $<HTMLInputElement>('feature-zoomMemory') },
     { name: 'scrollMemory', el: $<HTMLInputElement>('feature-scrollMemory') },
+    { name: 'quitGuard', el: $<HTMLInputElement>('feature-quitGuard') },
     { name: 'aiBridge', el: $<HTMLInputElement>('feature-aiBridge') },
     { name: 'devViewSource', el: $<HTMLInputElement>('feature-devViewSource') },
     { name: 'devLocalFiles', el: $<HTMLInputElement>('feature-devLocalFiles') },

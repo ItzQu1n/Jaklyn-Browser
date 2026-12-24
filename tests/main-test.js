@@ -218,6 +218,24 @@ test('scroll memory feature defaults on', () => {
   assert.equal(normalizeFeatures({ scrollMemory: false }).scrollMemory, false);
 });
 
+test('quit guard only prompts at five or more tabs when enabled', () => {
+  const { shouldConfirmClose, QUIT_GUARD_MIN_TABS } = require(
+    path.join(__dirname, '..', 'dist', 'main', 'quit-guard.js'),
+  );
+  assert.equal(QUIT_GUARD_MIN_TABS, 5);
+  assert.equal(shouldConfirmClose(0, true), false);
+  assert.equal(shouldConfirmClose(4, true), false);
+  assert.equal(shouldConfirmClose(5, true), true);
+  assert.equal(shouldConfirmClose(12, true), true);
+  assert.equal(shouldConfirmClose(12, false), false);
+});
+
+test('quit guard feature defaults on', () => {
+  const { normalizeFeatures } = require(path.join(__dirname, '..', 'dist', 'shared', 'types.js'));
+  assert.equal(normalizeFeatures(undefined).quitGuard, true);
+  assert.equal(normalizeFeatures({ quitGuard: false }).quitGuard, false);
+});
+
 test('google services switches', () => {
   const { googleServicesSwitches } = require(path.join(__dirname, '..', 'dist', 'main', 'privacy.js'));
   assert.deepEqual(googleServicesSwitches(true), []);

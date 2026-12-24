@@ -34,6 +34,7 @@
     { name: 'findBar', label: 'Find bar', hint: 'Search inside a page.' },
     { name: 'zoomMemory', label: 'Per-site zoom', hint: 'Remember zoom levels by site.' },
     { name: 'scrollMemory', label: 'Scroll memory', hint: 'Return to where you stopped scrolling.' },
+    { name: 'quitGuard', label: 'Ask before closing many tabs', hint: 'Confirm when a window with 5+ tabs is closed.' },
     { name: 'aiBridge', label: 'AI tools bridge', hint: 'Let OpenCode read and drive this browser over a local socket.' },
     { name: 'devViewSource', label: 'View page source', hint: 'Open the source of the current page in a tab.' },
     { name: 'devLocalFiles', label: 'Open local files', hint: 'Open a file from disk as a tab.' },
