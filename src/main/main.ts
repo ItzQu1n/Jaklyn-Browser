@@ -67,6 +67,7 @@ import type { Server } from 'net';
 import { SessionStore } from './session-store';
 import { SettingsStore } from './settings';
 import { TabManager } from './tabs';
+import { ScrollStore } from './scroll';
 import { ZoomStore } from './zoom';
 
 interface AppWindow {
@@ -87,6 +88,7 @@ let privateDownloads: DownloadManager | null = null;
 let privateSession: Session | null = null;
 let extensionManager: ExtensionManager | null = null;
 let zoomStore: ZoomStore | null = null;
+let scrollStore: ScrollStore | null = null;
 let sessionStore: SessionStore | null = null;
 const windowSessions = new Map<number, { urls: string[]; activeUrl: string | null }>();
 let lastNormalDownloadCount = 0;
@@ -282,6 +284,8 @@ function createWindow(): AppWindow {
     getChromeLayout: () => chromeLayout(),
     tabPreload: path.join(__dirname, '../preload/media-overlay.js'),
     zoomStore: can('zoomMemory') ? zoomStore ?? undefined : undefined,
+    scrollStore: can('scrollMemory') ? scrollStore ?? undefined : undefined,
+    isPrivate: () => state.isPrivate,
     onContextMenu: (params, wc) => {
       const template = buildPageContextMenu(params, {
         openLink: (url) => state.tabs.newTab(url),
@@ -1020,6 +1024,11 @@ function registerIpc(): void {
 
   // Sent by the tab preload on real clicks in page content. Focus changes are
   // unreliable here (native popups can hand focus back to the page).
+  // Sent by tab preloads as the page scrolls (scroll memory, U8).
+  ipcMain.on('tab-scrolled', (event, y: unknown, url?: unknown) => {
+    windowFor(event.sender)?.tabs.reportScroll(event.sender, y, url);
+  });
+
   ipcMain.on('tab-page-clicked', (event) => {
     const state = windowFor(event.sender);
     if (state && state.panelMode !== 'none' && state.panelMode !== 'setup') {
@@ -1034,6 +1043,7 @@ app.whenReady().then(async () => {
   history = new HistoryStore();
   bookmarks = new BookmarkStore();
   zoomStore = new ZoomStore();
+  scrollStore = new ScrollStore(path.join(app.getPath('userData'), 'scroll.json'));
   sessionStore = new SessionStore(path.join(app.getPath('userData'), 'session.json'));
 
   normalDownloads = new DownloadManager((entries) => broadcastDownloads(entries, false));

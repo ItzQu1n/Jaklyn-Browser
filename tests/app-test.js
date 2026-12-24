@@ -762,6 +762,51 @@ async function main() {
   const historyAfterClear = await chrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
   check('clear browsing data wipes history', historyAfterClear === 0, String(historyAfterClear));
 
+  // Scroll memory (U8): scroll a tall page, leave, come back, land in place.
+  const http = require('node:http');
+  const tallServer = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<html><body style="margin:0"><div style="height:4000px">tall</div></body></html>');
+  });
+  await new Promise((resolve) => tallServer.listen(0, '127.0.0.1', resolve));
+  const tallUrl = `http://127.0.0.1:${tallServer.address().port}/page`;
+  const findTabView = (needle) =>
+    win.contentView.children.find(
+      (v) => typeof v.webContents !== 'undefined' && !v.webContents.isDestroyed() && v.webContents.getURL().includes(needle),
+    );
+  try {
+    await chrome.executeJavaScript(`window.jaklyn.newTab(${JSON.stringify(tallUrl)})`);
+    await waitFor(async () => (await findTabView('127.0.0.1')?.webContents.executeJavaScript('document.readyState')) === 'complete');
+    const tallView = findTabView('127.0.0.1');
+    await tallView.webContents.executeJavaScript('window.scrollTo(0, 1200)');
+    await sleep(600); // let the throttled scroll report reach the store
+    await tallView.webContents.loadURL('https://example.com/');
+    await sleep(1200);
+    await tallView.webContents.loadURL(tallUrl);
+    await sleep(1200);
+    const restoredY = await tallView.webContents.executeJavaScript('window.scrollY');
+    check('scroll position restored on revisit', restoredY > 1000, String(restoredY));
+
+    // Private windows must not leak scroll positions to disk.
+    await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+    await sleep(1500);
+    const privateScrollUrl = `${tallUrl}?private=1`;
+    await chrome.executeJavaScript(`window.jaklyn.newTab(${JSON.stringify(privateScrollUrl)})`);
+    await waitFor(
+      async () => (await findTabView('private=1')?.webContents.executeJavaScript('document.readyState')) === 'complete',
+    );
+    const privateScrollView = findTabView('private=1');
+    await privateScrollView.webContents.executeJavaScript('window.scrollTo(0, 1500)');
+    await sleep(600);
+    await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+    await sleep(1200);
+    const scrollFile = path.join(app.getPath('userData'), 'scroll.json');
+    const storedScroll = fs.existsSync(scrollFile) ? JSON.parse(fs.readFileSync(scrollFile, 'utf8')) : {};
+    check('private scroll positions are not saved', !(privateScrollUrl in storedScroll));
+  } finally {
+    tallServer.close();
+  }
+
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');
   app.exit(failed ? 1 : 0);
