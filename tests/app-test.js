@@ -911,6 +911,13 @@ async function main() {
   await shortcutStartView.webContents.executeJavaScript(`window.jaklynShortcuts.save([]); 'started'`);
   check('shortcuts removed', await waitFor(async () => (await tileLabels()) === 'Add shortcut'));
 
+  const accentHex = await chrome.executeJavaScript('window.jaklyn.getSettings().then((s) => s.accentColor)');
+  const accentRgb = `rgb(${[1, 3, 5].map((i) => parseInt(accentHex.slice(i, i + 2), 16)).join(', ')})`;
+  const addTileBg = await shortcutStartView.webContents.executeJavaScript(
+    `getComputedStyle(document.querySelector('#shortcut-row .tile:last-child .tile-icon')).backgroundColor`,
+  );
+  check('add tile uses the accent color', addTileBg === accentRgb, `${addTileBg} vs ${accentRgb}`);
+
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');
   app.exit(failed ? 1 : 0);
