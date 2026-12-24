@@ -52,6 +52,10 @@ export interface TabManagerOptions {
   onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
   /** Per-site zoom persistence. */
   zoomStore?: { get(url: string): number; set(url: string, level: number): number };
+  /** Per-URL scroll position persistence. */
+  scrollStore?: { get(url: string): number | undefined; set(url: string, y: number): void };
+  /** Whether the owning window is currently private (nothing is remembered then). */
+  isPrivate?: () => boolean;
   /** Called for right-clicks inside a page. */
   onContextMenu?: (params: ContextMenuParams, wc: WebContents) => void;
 }
@@ -118,6 +122,21 @@ export class TabManager {
   getActiveTabInfo(): { id: number; url: string; title: string } | null {
     const tab = this.activeTab();
     return tab ? { id: tab.id, url: tab.url, title: tab.title } : null;
+  }
+
+  /** Record a scroll position reported by a tab's preload. */
+  reportScroll(wc: WebContents, y: unknown, url?: unknown): void {
+    if (!this.opts.scrollStore || this.opts.isPrivate?.()) return;
+    if (typeof y !== 'number' || !Number.isFinite(y) || y < 0) return;
+    for (const tab of this.tabs.values()) {
+      if (tab.view.webContents !== wc) continue;
+      // Prefer the URL the reporting page itself supplied (a pagehide report
+      // can land after the tab navigated); fall back to the tab's current URL.
+      const key =
+        typeof url === 'string' && /^https?:/i.test(url) && url.length <= 8192 ? url : tab.url;
+      if (/^https?:/i.test(key)) this.opts.scrollStore.set(key, y);
+      return;
+    }
   }
 
   /** Whether the given web contents belongs to one of this manager's tabs. */
@@ -659,6 +678,14 @@ export class TabManager {
       tab.muted = wc.isAudioMuted();
       this.emit();
     });
+    wc.on('did-finish-load', () => {
+      if (this.opts.isPrivate?.()) return;
+      const y = this.opts.scrollStore?.get(tab.url);
+      if (y && y > 0 && !wc.isDestroyed()) {
+        void wc.executeJavaScript(`window.scrollTo(0, ${Math.round(y)})`).catch(() => {});
+      }
+    });
+
     wc.on('did-navigate', (_event, url) => {
       tab.url = url;
       tab.favicon = null;

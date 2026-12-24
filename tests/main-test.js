@@ -160,6 +160,64 @@ test('normalizeFeatures fills defaults and keeps booleans', () => {
   assert.equal(featureEnabled(merged, 'findBar'), true);
 });
 
+/* ---------------- scroll store ---------------- */
+
+test('scroll store round-trips, clamps, and forgets the top', () => {
+  const { ScrollStore } = require(path.join(__dirname, '..', 'dist', 'main', 'scroll.js'));
+  const file = path.join(__dirname, '..', '.test-scroll', 'scroll.json');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+
+  const store = new ScrollStore(file);
+  assert.equal(store.get('https://a.dev/page'), undefined);
+  store.set('https://a.dev/page', 640.6);
+  assert.equal(store.get('https://a.dev/page'), 641);
+  assert.equal(new ScrollStore(file).get('https://a.dev/page'), 641);
+  store.set('https://a.dev/page', 0);
+  assert.equal(store.get('https://a.dev/page'), undefined);
+  store.set('https://a.dev/page', -50);
+  assert.equal(store.get('https://a.dev/page'), undefined);
+  store.set('https://a.dev/page', Number.NaN);
+  assert.equal(store.get('https://a.dev/page'), undefined);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
+
+test('scroll store ignores non-web urls and survives corrupt files', () => {
+  const { ScrollStore } = require(path.join(__dirname, '..', 'dist', 'main', 'scroll.js'));
+  const file = path.join(__dirname, '..', '.test-scroll', 'bad.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{not json');
+
+  const store = new ScrollStore(file);
+  assert.equal(store.get('https://a.dev/'), undefined);
+  store.set('file:///tmp/start.html', 900);
+  store.set('about:blank', 900);
+  assert.equal(store.get('file:///tmp/start.html'), undefined);
+  store.set('https://a.dev/', 120);
+  assert.equal(new ScrollStore(file).get('https://a.dev/'), 120);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
+
+test('scroll store caps entries and refreshes position on re-set', () => {
+  const { ScrollStore } = require(path.join(__dirname, '..', 'dist', 'main', 'scroll.js'));
+  const file = path.join(__dirname, '..', '.test-scroll', 'cap.json');
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+
+  const store = new ScrollStore(file);
+  for (let i = 0; i < 500; i += 1) store.set(`https://a.dev/${i}`, 100 + i);
+  store.set('https://a.dev/0', 999); // refresh: now newest, must survive eviction
+  store.set('https://a.dev/new', 42);
+  assert.equal(store.get('https://a.dev/1'), undefined);
+  assert.equal(store.get('https://a.dev/0'), 999);
+  assert.equal(store.get('https://a.dev/new'), 42);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+});
+
+test('scroll memory feature defaults on', () => {
+  const { normalizeFeatures } = require(path.join(__dirname, '..', 'dist', 'shared', 'types.js'));
+  assert.equal(normalizeFeatures(undefined).scrollMemory, true);
+  assert.equal(normalizeFeatures({ scrollMemory: false }).scrollMemory, false);
+});
+
 test('google services switches', () => {
   const { googleServicesSwitches } = require(path.join(__dirname, '..', 'dist', 'main', 'privacy.js'));
   assert.deepEqual(googleServicesSwitches(true), []);

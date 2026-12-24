@@ -142,6 +142,8 @@ export interface FeatureSettings {
   privateMode: boolean;
   findBar: boolean;
   zoomMemory: boolean;
+  /** Remember how far down each page you had scrolled. */
+  scrollMemory: boolean;
   /** Local socket that lets AI tools (the OpenCode plugin) read and drive the browser. */
   aiBridge: boolean;
   /** Developer tools: view source, local files, device emulation, JSON viewer. */
@@ -165,6 +167,7 @@ export const DEFAULT_FEATURES: FeatureSettings = {
   privateMode: true,
   findBar: true,
   zoomMemory: true,
+  scrollMemory: true,
   // Opt-in: nothing listens unless the user turns the bridge on.
   aiBridge: false,
   devViewSource: true,

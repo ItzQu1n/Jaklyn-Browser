@@ -2,11 +2,35 @@
 // puts them into Picture-in-Picture. Runs in every page, before page scripts.
 (() => {
   const { ipcRenderer } = require('electron') as {
-    ipcRenderer: { send(channel: string): void };
+    ipcRenderer: { send(channel: string, ...args: unknown[]): void };
   };
 
   // Report real clicks on the page so the browser can close open panels.
   window.addEventListener('pointerdown', () => ipcRenderer.send('tab-page-clicked'), true);
+
+  // Report the window scroll position (throttled) so the browser can remember
+  // where this page was scrolled to.
+  let lastScrollReport = 0;
+  let scrollReportTimer = 0;
+  const reportScroll = (): void => {
+    lastScrollReport = Date.now();
+    // Include the URL: a pagehide report can arrive after the tab has already
+    // navigated, and the position belongs to the page being left.
+    ipcRenderer.send('tab-scrolled', window.scrollY, location.href);
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (Date.now() - lastScrollReport >= 200) {
+        reportScroll();
+        return;
+      }
+      clearTimeout(scrollReportTimer);
+      scrollReportTimer = window.setTimeout(reportScroll, 200);
+    },
+    true,
+  );
+  window.addEventListener('pagehide', reportScroll);
 
   if (!document.pictureInPictureEnabled) return;
 
