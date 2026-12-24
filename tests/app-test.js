@@ -895,6 +895,14 @@ async function main() {
       `[...document.querySelectorAll('#shortcut-row .tile .tile-label')].map((el) => el.textContent).join(',')`,
     );
   check('shortcut tile rendered after reload', await waitFor(async () => (await tileLabels()) === 'Example,Add shortcut'));
+  check(
+    'shortcut icon uses a high-resolution source',
+    await waitFor(async () =>
+      shortcutStartView.webContents.executeJavaScript(
+        `(document.querySelector('#shortcut-row .tile-icon img')?.src ?? '').includes('sz=128')`,
+      ),
+    ),
+  );
 
   // Add a second tile through the on-page form.
   await shortcutStartView.webContents.executeJavaScript(`document.querySelector('#shortcut-row .tile:last-child').click()`);

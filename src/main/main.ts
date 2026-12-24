@@ -288,6 +288,8 @@ function createWindow(): AppWindow {
         shortcuts: can('startShortcuts')
           ? JSON.stringify(currentSettings().startShortcuts)
           : '',
+        // High-resolution favicon service, only when Google services are on.
+        googleIcons: currentSettings().googleServices ? '1' : '0',
       };
     },
     getChromeLayout: () => chromeLayout(),

@@ -264,21 +264,38 @@
         letter.className = 'tile-letter';
         letter.textContent = (bare[0] || '?').toUpperCase();
         if (host) {
-          // Neutral tile while the icon loads; the letter only shows if the
-          // site has no usable favicon, on its stable per-domain color.
+          // Neutral tile while the icon loads; the letter only shows if no
+          // source yields an icon, on its stable per-domain color. Sources
+          // are tried largest first: a site's own favicon.ico is often a
+          // tiny 16px image that pixelates when stretched.
           letter.style.display = 'none';
           icon.append(letter);
+          const isLocalHost =
+            bare === 'localhost' || bare.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+          const sources = [];
+          if (params.get('googleIcons') === '1' && !isLocalHost) {
+            sources.push(
+              `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url)}&sz=128`,
+            );
+          }
+          sources.push(`https://${host}/favicon.ico`);
           const img = document.createElement('img');
           img.alt = '';
-          img.src = `https://${host}/favicon.ico`;
+          let sourceIndex = 0;
           img.addEventListener('load', () => letter.remove());
           img.addEventListener('error', () => {
+            sourceIndex += 1;
+            if (sourceIndex < sources.length) {
+              img.src = sources[sourceIndex];
+              return;
+            }
             img.remove();
             let hash = 0;
             for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
             icon.style.background = `hsl(${hash % 360} 45% 34%)`;
             letter.style.display = '';
           });
+          img.src = sources[0];
           icon.append(img);
         } else {
           icon.style.background = '#26282f';
