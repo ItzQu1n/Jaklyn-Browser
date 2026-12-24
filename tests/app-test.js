@@ -896,10 +896,10 @@ async function main() {
     );
   check('shortcut tile rendered after reload', await waitFor(async () => (await tileLabels()) === 'Example,Add shortcut'));
   check(
-    'shortcut icon uses a high-resolution source',
+    'shortcut icon is vector (inline SVG, no pixelation)',
     await waitFor(async () =>
       shortcutStartView.webContents.executeJavaScript(
-        `(document.querySelector('#shortcut-row .tile-icon img')?.src ?? '').includes('sz=128')`,
+        `(document.querySelector('#shortcut-row .tile-icon svg')?.tagName ?? '') === 'svg'`,
       ),
     ),
   );

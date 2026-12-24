@@ -258,49 +258,35 @@
           host = '';
         }
         const bare = host.replace(/^www\./, '');
+        // Generate a consistent color from the hostname.
+        let hash = 0;
+        for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        const hue = hash % 360;
         const icon = document.createElement('span');
         icon.className = 'tile-icon';
-        const letter = document.createElement('span');
-        letter.className = 'tile-letter';
+        // SVG icon: scalable vector circle with the site initials, no pixelation.
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 32 32');
+        svg.setAttribute('width', '32');
+        svg.setAttribute('height', '32');
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '16');
+        circle.setAttribute('cy', '16');
+        circle.setAttribute('r', '14');
+        circle.setAttribute('fill', `hsl(${hue} 45% 34%)`);
+        svg.append(circle);
+        const letter = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        letter.setAttribute('x', '16');
+        letter.setAttribute('y', '20');
+        letter.setAttribute('text-anchor', 'middle');
+        letter.setAttribute('fill', '#fff');
+        letter.setAttribute('font-size', '14');
+        letter.setAttribute('font-family', 'system-ui, sans-serif');
         letter.textContent = (bare[0] || '?').toUpperCase();
-        if (host) {
-          // Neutral tile while the icon loads; the letter only shows if no
-          // source yields an icon, on its stable per-domain color. Sources
-          // are tried largest first: a site's own favicon.ico is often a
-          // tiny 16px image that pixelates when stretched.
-          letter.style.display = 'none';
-          icon.append(letter);
-          const isLocalHost =
-            bare === 'localhost' || bare.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
-          const sources = [];
-          if (params.get('googleIcons') === '1' && !isLocalHost) {
-            sources.push(
-              `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url)}&sz=128`,
-            );
-          }
-          sources.push(`https://${host}/favicon.ico`);
-          const img = document.createElement('img');
-          img.alt = '';
-          let sourceIndex = 0;
-          img.addEventListener('load', () => letter.remove());
-          img.addEventListener('error', () => {
-            sourceIndex += 1;
-            if (sourceIndex < sources.length) {
-              img.src = sources[sourceIndex];
-              return;
-            }
-            img.remove();
-            let hash = 0;
-            for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-            icon.style.background = `hsl(${hash % 360} 45% 34%)`;
-            letter.style.display = '';
-          });
-          img.src = sources[0];
-          icon.append(img);
-        } else {
-          icon.style.background = '#26282f';
-          icon.append(letter);
-        }
+        svg.append(letter);
+        // Replace the span's innerHTML with the SVG data-string (inline SVG works
+        // without xmlns in all modern browsers; we strip the xmlns for simplicity).
+        icon.innerHTML = svg.outerHTML.replace(' xmlns="http://www.w3.org/2000/svg"', '');
         return icon;
       }
 
