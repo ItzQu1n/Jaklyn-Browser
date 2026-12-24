@@ -956,6 +956,20 @@ function settingsStoreTest() {
   );
   store.update({ setupComplete: true });
 
+  store.update({
+    startShortcuts: [
+      { name: 'Example', url: 'example.com' },
+      { name: 'Bad', url: 'javascript:alert(1)' },
+    ],
+  });
+  check(
+    'settings store: shortcuts normalized',
+    store.get().startShortcuts.length === 1 && store.get().startShortcuts[0].url === 'https://example.com/',
+  );
+  const leaked = store.get().startShortcuts;
+  leaked.push({ name: 'Hack', url: 'https://hack.dev/' });
+  check('settings store: shortcuts returned as a copy', store.get().startShortcuts.length === 1);
+
   store.saveFont('MyFont.ttf', new Uint8Array([1, 2, 3]));
   check('settings store: uploaded font becomes active', store.get().fontFamily === 'custom' && store.get().customFontName === 'MyFont.ttf');
   check('settings store: font data URL served', store.getFont()?.dataUrl.startsWith('data:font/ttf;base64,'));
@@ -968,6 +982,12 @@ function settingsStoreTest() {
     'settings store: features and privacy persisted',
     reloaded.get().features.history === false && reloaded.get().googleServices === false && reloaded.get().setupComplete === true,
   );
+  check(
+    'settings store: shortcuts persisted',
+    reloaded.get().startShortcuts.length === 1 && reloaded.get().startShortcuts[0].name === 'Example',
+  );
+  reloaded.update({ startShortcuts: 'nope' });
+  check('settings store: invalid shortcut patch ignored', reloaded.get().startShortcuts.length === 1);
 
   reloaded.removeFont();
   check('settings store: font removed', new SettingsStore().get().customFontName === null);

@@ -146,6 +146,8 @@ export interface FeatureSettings {
   scrollMemory: boolean;
   /** Ask before closing a window that has many tabs open. */
   quitGuard: boolean;
+  /** Manual shortcut tiles on the start page. */
+  startShortcuts: boolean;
   /** Local socket that lets AI tools (the OpenCode plugin) read and drive the browser. */
   aiBridge: boolean;
   /** Developer tools: view source, local files, device emulation, JSON viewer. */
@@ -171,6 +173,7 @@ export const DEFAULT_FEATURES: FeatureSettings = {
   zoomMemory: true,
   scrollMemory: true,
   quitGuard: true,
+  startShortcuts: true,
   // Opt-in: nothing listens unless the user turns the bridge on.
   aiBridge: false,
   devViewSource: true,
@@ -191,6 +194,59 @@ export function normalizeFeatures(patch: Partial<FeatureSettings> | undefined): 
 
 export function featureEnabled(features: FeatureSettings, name: FeatureName): boolean {
   return features?.[name] !== false;
+}
+
+/** A manual tile on the start page linking to a favorite site. */
+export interface StartShortcut {
+  name: string;
+  url: string;
+}
+
+const SHORTCUT_HOST_RE = /^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/;
+const SHORTCUT_LOCAL_RE = /^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/|$)/i;
+
+/**
+ * Validate a stored or user-supplied shortcut list: at most 24 entries,
+ * trimmed non-empty names (40 chars max), http(s) URLs stored in normalized
+ * form (host-like input gains `https://`), duplicates dropped.
+ */
+export function normalizeStartShortcuts(raw: unknown): StartShortcut[] {
+  if (!Array.isArray(raw)) return [];
+
+  const result: StartShortcut[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (result.length >= 24) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const { name, url } = entry as { name?: unknown; url?: unknown };
+    if (typeof name !== 'string' || typeof url !== 'string') continue;
+
+    const label = name.trim().slice(0, 40);
+    if (!label) continue;
+
+    const text = url.trim();
+    if (!text || text.length > 8192) continue;
+
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(text);
+    } catch {
+      if (SHORTCUT_HOST_RE.test(text) || SHORTCUT_LOCAL_RE.test(text)) {
+        try {
+          parsed = new URL(`https://${text}`);
+        } catch {
+          parsed = null;
+        }
+      }
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol)) continue;
+
+    const href = parsed.href;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    result.push({ name: label, url: href });
+  }
+  return result;
 }
 
 /** User-configurable appearance settings, persisted between sessions. */
@@ -218,6 +274,8 @@ export interface Settings {
   features: FeatureSettings;
   /** Ask before restoring the last session instead of restoring it automatically. */
   sessionRestoreAsk: boolean;
+  /** Manual shortcut tiles shown on the start page. */
+  startShortcuts: StartShortcut[];
 }
 
 export interface CustomFont {
