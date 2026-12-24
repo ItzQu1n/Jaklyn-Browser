@@ -9,6 +9,7 @@ import {
   SEARCH_ENGINES,
   Settings,
   normalizeFeatures,
+  normalizeStartShortcuts,
   searchEngineById,
 } from '../shared/types';
 
@@ -26,6 +27,7 @@ const DEFAULTS: Settings = {
   googleServices: true,
   features: DEFAULT_FEATURES,
   sessionRestoreAsk: false,
+  startShortcuts: [],
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -96,6 +98,7 @@ export class SettingsStore {
         if (typeof raw.googleServices === 'boolean') this.values.googleServices = raw.googleServices;
         if (typeof raw.setupComplete === 'boolean') this.values.setupComplete = raw.setupComplete;
         if (typeof raw.sessionRestoreAsk === 'boolean') this.values.sessionRestoreAsk = raw.sessionRestoreAsk;
+        this.values.startShortcuts = normalizeStartShortcuts(raw.startShortcuts);
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -142,6 +145,7 @@ export class SettingsStore {
       googleServices: this.values.googleServices,
       features: { ...this.values.features },
       sessionRestoreAsk: this.values.sessionRestoreAsk,
+      startShortcuts: this.values.startShortcuts.map((shortcut) => ({ ...shortcut })),
     };
   }
 
@@ -216,6 +220,9 @@ export class SettingsStore {
     if (typeof patch.setupComplete === 'boolean') this.values.setupComplete = patch.setupComplete;
     if (typeof patch.sessionRestoreAsk === 'boolean') {
       this.values.sessionRestoreAsk = patch.sessionRestoreAsk;
+    }
+    if (Array.isArray(patch.startShortcuts)) {
+      this.values.startShortcuts = normalizeStartShortcuts(patch.startShortcuts);
     }
     this.save();
     return this.get();

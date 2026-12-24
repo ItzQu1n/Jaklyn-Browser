@@ -48,6 +48,7 @@ import {
   STORE_PANEL_WIDTH,
   Settings,
   featureEnabled,
+  normalizeStartShortcuts,
   searchEngineById,
 } from '../shared/types';
 import { BookmarkStore } from './bookmarks';
@@ -283,6 +284,10 @@ function createWindow(): AppWindow {
         accent: currentSettings().accentColor,
         search: searchEngineById(currentSettings().searchEngine).searchUrl,
         wallpaper: wallpaperPath ? pathToFileURL(wallpaperPath).toString() : '',
+        // Empty string hides the tile row entirely (feature off).
+        shortcuts: can('startShortcuts')
+          ? JSON.stringify(currentSettings().startShortcuts)
+          : '',
       };
     },
     getChromeLayout: () => chromeLayout(),
@@ -721,6 +726,7 @@ function currentSettings(): Settings {
       googleServices: true,
       features: DEFAULT_FEATURES,
       sessionRestoreAsk: false,
+      startShortcuts: [],
     }
   );
 }
@@ -956,6 +962,18 @@ function registerIpc(): void {
     const entry = (await fetchRegistry()).entries.find((candidate) => candidate.id === id);
     const target = entry?.downloadUrl ?? entry?.homepage;
     if (state && target) state.tabs.newTab(target);
+  });
+
+  // Only the start page itself may save tiles: the sender must be a tab
+  // currently showing it (the preload bridge exists nowhere else).
+  ipcMain.handle('start-shortcuts:set', (event, list: unknown) => {
+    const state = windowFor(event.sender);
+    if (!state || !state.tabs.isStartPageTab(event.sender)) {
+      return settings?.get().startShortcuts ?? [];
+    }
+    const values = settings?.update({ startShortcuts: normalizeStartShortcuts(list) });
+    broadcastSettings(); // also reloads every start page with the new list
+    return values?.startShortcuts ?? [];
   });
 
   ipcMain.handle('settings:get', () => settings?.get());

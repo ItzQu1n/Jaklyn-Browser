@@ -139,6 +139,16 @@ export class TabManager {
     }
   }
 
+  /** Whether a tab's web contents is showing the local start page. */
+  isStartPageTab(wc: WebContents): boolean {
+    for (const tab of this.tabs.values()) {
+      if (tab.view.webContents === wc) {
+        return tab.url.startsWith('file://') && tab.url.includes('start.html');
+      }
+    }
+    return false;
+  }
+
   /** Whether the given web contents belongs to one of this manager's tabs. */
   owns(wc: WebContents): boolean {
     for (const tab of this.tabs.values()) {
@@ -694,7 +704,11 @@ export class TabManager {
       this.emit();
     });
 
-    wc.on('context-menu', (_event, params) => this.opts.onContextMenu?.(params, wc));
+    wc.on('context-menu', (_event, params) => {
+      // The start page handles right-clicks itself (shortcut tile editing).
+      if (tab.url.startsWith('file://') && tab.url.includes('start.html')) return;
+      this.opts.onContextMenu?.(params, wc);
+    });
 
     wc.on('found-in-page', (_event, result) => {
       this.opts.onFoundInPage?.({

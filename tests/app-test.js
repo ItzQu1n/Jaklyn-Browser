@@ -134,6 +134,14 @@ Module._load = function (request, ...rest) {
   return originalLoad.call(this, request, ...rest);
 };
 
+// A session saved by a previous run (the quit-guard checks close the window,
+// which flushes it) would restore extra tabs here and skew the first checks.
+try {
+  fs.rmSync(path.join(app.getPath('userData'), 'session.json'), { force: true });
+} catch {
+  // Nothing to clear.
+}
+
 require('../dist/main/main.js');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -858,6 +866,50 @@ async function main() {
   win.close();
   await sleep(500);
   check('confirmed window does not prompt again', messageBoxCalls.length === 2 && !win.isDestroyed(), String(messageBoxCalls.length));
+
+  // Start shortcuts: bridge only on the start page; save, render, form, remove.
+  const shortcutStartView = findTabView('start.html');
+  check(
+    'shortcut bridge present on start page',
+    !!shortcutStartView &&
+      (await shortcutStartView.webContents.executeJavaScript(`typeof window.jaklynShortcuts?.save`)) === 'function',
+  );
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await waitFor(async () => findTabView('example.com')?.webContents.getURL().startsWith('https://example.com/'));
+  const webShortcutsBridge = await findTabView('example.com').webContents.executeJavaScript(
+    `typeof window.jaklynShortcuts`,
+  );
+  check('no shortcut bridge on web pages', webShortcutsBridge === 'undefined', webShortcutsBridge);
+
+  await shortcutStartView.webContents.executeJavaScript(
+    `window.jaklynShortcuts.save([{ name: 'Example', url: 'example.com' }]); 'started'`,
+  );
+  const savedShortcuts = await waitFor(
+    async () =>
+      (await chrome.executeJavaScript('window.jaklyn.getSettings().then((s) => JSON.stringify(s.startShortcuts))')) ===
+      JSON.stringify([{ name: 'Example', url: 'https://example.com/' }]),
+  );
+  check('shortcut saved and normalized', savedShortcuts);
+  const tileLabels = async () =>
+    shortcutStartView.webContents.executeJavaScript(
+      `[...document.querySelectorAll('#shortcut-row .tile .tile-label')].map((el) => el.textContent).join(',')`,
+    );
+  check('shortcut tile rendered after reload', await waitFor(async () => (await tileLabels()) === 'Example,Add shortcut'));
+
+  // Add a second tile through the on-page form.
+  await shortcutStartView.webContents.executeJavaScript(`document.querySelector('#shortcut-row .tile:last-child').click()`);
+  await shortcutStartView.webContents.executeJavaScript(`
+    document.getElementById('shortcut-name').value = 'Docs';
+    document.getElementById('shortcut-url').value = 'developer.mozilla.org';
+    document.getElementById('shortcut-form').requestSubmit();
+  `);
+  check(
+    'shortcut added through the form',
+    await waitFor(async () => (await tileLabels()) === 'Example,Docs,Add shortcut'),
+  );
+
+  await shortcutStartView.webContents.executeJavaScript(`window.jaklynShortcuts.save([]); 'started'`);
+  check('shortcuts removed', await waitFor(async () => (await tileLabels()) === 'Add shortcut'));
 
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');

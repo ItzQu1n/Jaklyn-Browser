@@ -236,6 +236,41 @@ test('quit guard feature defaults on', () => {
   assert.equal(normalizeFeatures({ quitGuard: false }).quitGuard, false);
 });
 
+test('start shortcuts are normalized, validated, and capped', () => {
+  const { normalizeStartShortcuts, normalizeFeatures } = require(
+    path.join(__dirname, '..', 'dist', 'shared', 'types.js'),
+  );
+  assert.deepEqual(normalizeStartShortcuts(undefined), []);
+  assert.deepEqual(normalizeStartShortcuts('nope'), []);
+  assert.deepEqual(normalizeStartShortcuts({}), []);
+  assert.deepEqual(normalizeStartShortcuts([{ name: ' YouTube ', url: 'youtube.com/watch' }]), [
+    { name: 'YouTube', url: 'https://youtube.com/watch' },
+  ]);
+  assert.deepEqual(
+    normalizeStartShortcuts([
+      { name: 'Evil', url: 'javascript:alert(1)' },
+      { name: '   ', url: 'https://a.dev/' },
+      { name: 42, url: 'https://b.dev/' },
+      'junk',
+      { name: 'Long', url: `https://${'a'.repeat(9000)}.dev/` },
+      { name: 'Ok', url: 'https://c.dev/' },
+    ]),
+    [{ name: 'Ok', url: 'https://c.dev/' }],
+  );
+  assert.equal(normalizeStartShortcuts([{ name: 'x'.repeat(60), url: 'https://a.dev/' }])[0].name.length, 40);
+  assert.deepEqual(
+    normalizeStartShortcuts([
+      { name: 'A', url: 'https://a.dev/' },
+      { name: 'B', url: 'https://a.dev' },
+    ]),
+    [{ name: 'A', url: 'https://a.dev/' }],
+  );
+  const many = Array.from({ length: 30 }, (_, i) => ({ name: `S${i}`, url: `https://s${i}.dev/` }));
+  assert.equal(normalizeStartShortcuts(many).length, 24);
+  assert.equal(normalizeFeatures(undefined).startShortcuts, true);
+  assert.equal(normalizeFeatures({ startShortcuts: false }).startShortcuts, false);
+});
+
 test('google services switches', () => {
   const { googleServicesSwitches } = require(path.join(__dirname, '..', 'dist', 'main', 'privacy.js'));
   assert.deepEqual(googleServicesSwitches(true), []);

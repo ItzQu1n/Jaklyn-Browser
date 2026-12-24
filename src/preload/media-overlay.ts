@@ -1,9 +1,26 @@
 // Tab preload (isolated world): adds a hover "pop out" button to videos that
 // puts them into Picture-in-Picture. Runs in every page, before page scripts.
 (() => {
-  const { ipcRenderer } = require('electron') as {
-    ipcRenderer: { send(channel: string, ...args: unknown[]): void };
+  const { contextBridge, ipcRenderer } = require('electron') as {
+    contextBridge: { exposeInMainWorld(key: string, api: unknown): void };
+    ipcRenderer: {
+      send(channel: string, ...args: unknown[]): void;
+      invoke(channel: string, ...args: unknown[]): Promise<unknown>;
+    };
   };
+
+  // Only the local start page gets a shortcut-saving bridge; web pages never
+  // see this object, and main re-checks the sender before accepting a save.
+  try {
+    const here = new URL(location.href);
+    if (here.protocol === 'file:' && here.pathname.endsWith('/start.html')) {
+      contextBridge.exposeInMainWorld('jaklynShortcuts', {
+        save: (shortcuts: unknown) => ipcRenderer.invoke('start-shortcuts:set', shortcuts),
+      });
+    }
+  } catch {
+    // No bridge: the start page simply renders its tiles read-only.
+  }
 
   // Report real clicks on the page so the browser can close open panels.
   window.addEventListener('pointerdown', () => ipcRenderer.send('tab-page-clicked'), true);
