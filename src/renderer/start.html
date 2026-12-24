@@ -102,8 +102,8 @@
       }
       .tile-icon img {
         position: absolute;
-        width: 26px;
-        height: 26px;
+        width: 34px;
+        height: 34px;
         object-fit: contain;
       }
       .tile-letter {
@@ -258,21 +258,31 @@
           host = '';
         }
         const bare = host.replace(/^www\./, '');
-        let hash = 0;
-        for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
         const icon = document.createElement('span');
         icon.className = 'tile-icon';
-        icon.style.background = `hsl(${hash % 360} 45% 34%)`;
         const letter = document.createElement('span');
         letter.className = 'tile-letter';
         letter.textContent = (bare[0] || '?').toUpperCase();
-        icon.append(letter);
         if (host) {
+          // Neutral tile while the icon loads; the letter only shows if the
+          // site has no usable favicon, on its stable per-domain color.
+          letter.style.display = 'none';
+          icon.append(letter);
           const img = document.createElement('img');
           img.alt = '';
           img.src = `https://${host}/favicon.ico`;
-          img.addEventListener('error', () => img.remove());
+          img.addEventListener('load', () => letter.remove());
+          img.addEventListener('error', () => {
+            img.remove();
+            let hash = 0;
+            for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+            icon.style.background = `hsl(${hash % 360} 45% 34%)`;
+            letter.style.display = '';
+          });
           icon.append(img);
+        } else {
+          icon.style.background = '#26282f';
+          icon.append(letter);
         }
         return icon;
       }
@@ -324,8 +334,14 @@
         const add = document.createElement('button');
         add.type = 'button';
         add.className = 'tile';
-        add.append(tileIcon('https://+'));
-        add.querySelector('.tile-letter').textContent = '+';
+        const addIcon = document.createElement('span');
+        addIcon.className = 'tile-icon';
+        addIcon.style.background = 'var(--accent, #7cc4ff)';
+        const plus = document.createElement('span');
+        plus.className = 'tile-letter';
+        plus.textContent = '+';
+        addIcon.append(plus);
+        add.append(addIcon);
         const addLabel = document.createElement('span');
         addLabel.className = 'tile-label';
         addLabel.textContent = 'Add shortcut';
