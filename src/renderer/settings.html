@@ -55,6 +55,19 @@
         background: #31343d;
         color: #e8e9ee;
       }
+      .danger-tab {
+        color: #e06b6b;
+      }
+      .danger-tab.active {
+        color: #ff8a80;
+      }
+      .button.dangerous {
+        border-color: #6e3434;
+        color: #ff8a80;
+      }
+      .button.dangerous:hover {
+        background: #3a2328;
+      }
       #content {
         flex: 1;
         overflow-y: auto;
@@ -175,6 +188,7 @@
       <button class="tab-btn" data-tab="layout">Layout</button>
       <button class="tab-btn" data-tab="search">Search</button>
       <button class="tab-btn" data-tab="features">Features</button>
+      <button class="tab-btn danger-tab" data-tab="danger-zone">Danger Zone!!</button>
     </nav>
     <div id="content">
       <section class="active" data-tab-content="appearance">
@@ -331,6 +345,16 @@
         <div class="hint">Turning a feature off disables it completely; saved data is kept for when you turn it back on.</div>
 
         <button id="run-setup" class="button" style="margin-top: 14px">Run setup again</button>
+      </section>
+
+      <section data-tab-content="danger-zone">
+        <h2>Danger Zone!!</h2>
+        <p class="hint" style="color: #e06b6b;">
+          <strong>Fresh reset permanently deletes your settings, session, scroll positions, zoom levels, history, bookmarks, extensions, fonts and wallpapers, then relaunches Jaklyn.</strong> This cannot be undone.
+        </p>
+        <div class="row">
+          <button id="fresh-reset" class="button dangerous">Fresh reset</button>
+        </div>
       </section>
     </div>
     <script src="settings.js"></script>

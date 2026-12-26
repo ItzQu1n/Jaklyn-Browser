@@ -413,3 +413,30 @@ test('bridge validates action parameters', async () => {
   await assert.rejects(() => dispatchBridge('tab.click', { selector: 'x'.repeat(2000) }, handlers), /Invalid selector/);
   await assert.rejects(() => dispatchBridge('tab.close', {}, handlers), /Invalid id/);
 });
+
+test('fresh reset wipes only Jaklyn-owned profile data', () => {
+  const { wipeFreshResetData, FRESH_RESET_PATHS } = require(
+    path.join(__dirname, '..', 'dist', 'main', 'fresh-reset.js'),
+  );
+  const dir = path.join(__dirname, '..', '.test-fresh-reset');
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const relative of FRESH_RESET_PATHS) {
+    const target = path.join(dir, relative);
+    if (relative.includes('.')) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, '{}');
+    } else {
+      fs.mkdirSync(target, { recursive: true });
+      fs.writeFileSync(path.join(target, 'keep.txt'), 'x');
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'Cookies'), 'not-jaklyn-data');
+
+  const removed = wipeFreshResetData(dir);
+  assert.deepEqual(removed, [...FRESH_RESET_PATHS]);
+  for (const relative of FRESH_RESET_PATHS) {
+    assert.equal(fs.existsSync(path.join(dir, relative)), false, relative);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'Cookies')), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

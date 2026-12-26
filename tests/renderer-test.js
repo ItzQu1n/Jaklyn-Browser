@@ -369,6 +369,8 @@ async function startPageWallpaperTest() {
     videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor === 'rgb(22, 23, 27)',
     videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor,
   );
+  imageDom.window.close();
+  videoDom.window.close();
 }
 
 async function storePanelTest() {

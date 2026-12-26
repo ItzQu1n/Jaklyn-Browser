@@ -18,6 +18,8 @@ const els = {
   forward: $<HTMLButtonElement>('forward'),
   reload: $<HTMLButtonElement>('reload'),
   addressForm: $<HTMLFormElement>('address-form'),
+  loadingBar: $<HTMLDivElement>('loading-bar'),
+  copyMarkdown: $<HTMLButtonElement>('copy-markdown'),
   address: $<HTMLInputElement>('address'),
   bookmarkBtn: $<HTMLButtonElement>('bookmark-btn'),
   extActions: $<HTMLDivElement>('ext-actions'),
@@ -192,6 +194,10 @@ function renderTabs(): void {
 
     els.tabs.append(el);
   }
+
+  // Show the loading bar if any tab is loading, hide it otherwise.
+  const anyLoading = tabs.some((tab) => tab.loading);
+  els.loadingBar.style.opacity = anyLoading ? '1' : '0';
 }
 
 function fallbackIcon(): HTMLSpanElement {
@@ -240,6 +246,9 @@ function startRename(group: TabGroup, pill: HTMLElement): void {
       event.preventDefault();
       done = true;
       renderTabs();
+    } else if (event.key === '/' && event.ctrlKey) {
+      event.preventDefault();
+      showCheatSheet();
     }
   });
   input.addEventListener('blur', commit);
@@ -275,6 +284,61 @@ function updateWindowTitle(): void {
   const tab = activeTab();
   const base = tab && !isStartPage(tab.url) ? tab.title || tab.url : 'Jaklyn Browser';
   document.title = privateUi ? `Private - ${base}` : base;
+}
+
+function showCheatSheet(): void {
+  const existing = document.getElementById('jaklyn-cheat-sheet');
+  if (existing) {
+    existing.remove();
+    return;
+  }
+  // Build a simple cheat sheet listing the most-used keyboard shortcuts.
+  const lines = [
+    'Jaklyn Keyboard Shortcuts:',
+    '',
+    'Ctrl+T          New tab',
+    'Ctrl+W          Close tab',
+    'Ctrl+Shift+T    Reopen closed tab',
+    'Ctrl+L          Focus address bar',
+    'Ctrl+F          Find in page',
+    'Ctrl+P          Print',
+    'Ctrl+D          Bookmark page',
+    'Ctrl+Shift+D    Bookmark all tabs',
+    'Ctrl+Tab        Next tab',
+    'Ctrl+Shift+Tab  Prev tab',
+    '',
+    'Press Ctrl+/ again to close this sheet.',
+  ];
+  const sheet = document.createElement('div');
+  sheet.id = 'jaklyn-cheat-sheet';
+  sheet.style.cssText = [
+    'position: fixed',
+    'top: 0; left: 0; right: 0; bottom: 0;',
+    'background: rgba(0, 0, 0, 0.85);',
+    'color: #e8e9ee;',
+    'font-family: system-ui, sans-serif;',
+    'font-size: 14px;',
+    'padding: 20px;',
+    'z-index: 1000;',
+    'overflow: auto;',
+  ].join('; ');
+  sheet.innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
+  document.body.appendChild(sheet);
+  // Close on Esc or click outside.
+  const khandler = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      document.body.removeChild(sheet);
+      document.removeEventListener('keydown', khandler);
+      document.removeEventListener('click', mhandler);
+    }
+  };
+  const mhandler = (e: MouseEvent) => {
+    document.body.removeChild(sheet);
+    document.removeEventListener('keydown', khandler);
+    document.removeEventListener('click', mhandler);
+  };
+  document.addEventListener('keydown', khandler);
+  document.addEventListener('click', mhandler);
 }
 
 function showTabCard(tab: TabState, anchor: HTMLElement): void {
@@ -358,9 +422,33 @@ els.tabstrip.addEventListener('contextmenu', (event) => {
   void api.showClosedTabsMenu(event.clientX, event.clientY);
 });
 
+
+els.tabstrip.addEventListener('dblclick', (event) => {
+  // Double-click on the empty tab strip creates a new tab.
+  const target = event.target as HTMLElement;
+  if (target.closest('.tab')) return;
+  void api.newTab();
+});
 els.back.addEventListener('click', () => void api.back());
 els.forward.addEventListener('click', () => void api.forward());
 els.bookmarkBtn.addEventListener('click', () => toggleActiveBookmark());
+els.copyMarkdown.addEventListener('click', async () => {
+  const tab = activeTab();
+  if (!tab || !/^https?:/.test(tab.url)) return;
+  const title = tab.title || displayUrl(tab.url) || 'New Tab';
+  const text = '[' + title + '](' + tab.url + ')';
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // fallback: use the deprecated clipboard API for older browsers
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+  }
+});
 els.menuBtn.addEventListener('click', () => {
   void api.setOpenPanel(openPanel === 'menu' ? 'none' : 'menu');
 });
@@ -458,6 +546,9 @@ document.addEventListener('keydown', (event) => {
   } else if (ctrl && key === 'r') {
     event.preventDefault();
     void api.reload();
+  } else if (ctrl && event.key === '/') {
+    event.preventDefault();
+    showCheatSheet();
   } else if (event.key === 'Escape' && addressFocused) {
     els.address.blur();
   }
