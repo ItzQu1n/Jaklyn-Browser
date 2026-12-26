@@ -54,6 +54,7 @@ import {
 import { BookmarkStore } from './bookmarks';
 import { buildPageContextMenu } from './context-menu';
 import { DownloadManager } from './downloads';
+import { wipeFreshResetData } from './fresh-reset';
 import {
   ExtensionManager,
   parseRegistry,
@@ -1049,6 +1050,33 @@ function registerIpc(): void {
   ipcMain.handle('setup:open', (event) => {
     const state = windowFor(event.sender);
     if (state) setOpenPanel(state, 'setup');
+  });
+
+  // Danger Zone: confirm in native dialog, wipe Jaklyn-owned profile data,
+  // then relaunch. Only the settings panel may trigger this.
+  ipcMain.handle('settings:fresh-reset', async (event) => {
+    const state = windowFor(event.sender);
+    if (!state || event.sender !== state.panelView.webContents || restarting) return;
+    const choice = await dialog.showMessageBox(state.win, {
+      type: 'warning',
+      buttons: ['Cancel', 'Fresh reset'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Fresh reset?',
+      message:
+        'This permanently deletes your settings, session, scroll positions, zoom levels, history, bookmarks, extensions, fonts and wallpapers, then relaunches Jaklyn.',
+    });
+    if (choice.response !== 1) return;
+
+    restarting = true;
+    sessionStore?.clear();
+    if (bridgeServer) {
+      bridgeServer.close();
+      bridgeServer = null;
+    }
+    wipeFreshResetData(app.getPath('userData'));
+    app.relaunch();
+    app.exit(0);
   });
 
   ipcMain.handle('dev:view-source', (event) => windowFor(event.sender)?.tabs.viewSource());

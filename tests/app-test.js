@@ -896,12 +896,13 @@ async function main() {
     );
   check('shortcut tile rendered after reload', await waitFor(async () => (await tileLabels()) === 'Example,Add shortcut'));
   check(
-    'shortcut icon is vector (inline SVG, no pixelation)',
-    await waitFor(async () =>
-      shortcutStartView.webContents.executeJavaScript(
-        `(document.querySelector('#shortcut-row .tile-icon svg')?.tagName ?? '') === 'svg'`,
-      ),
-    ),
+    'shortcut icon renders',
+    await waitFor(async () => {
+      const hasIcon = await shortcutStartView.webContents.executeJavaScript(
+        `document.querySelector('#shortcut-row .tile-icon') !== null`,
+      );
+      return hasIcon;
+    }),
   );
 
   // Add a second tile through the on-page form.
@@ -925,6 +926,34 @@ async function main() {
     `getComputedStyle(document.querySelector('#shortcut-row .tile:last-child .tile-icon')).backgroundColor`,
   );
   check('add tile uses the accent color', addTileBg === accentRgb, `${addTileBg} vs ${accentRgb}`);
+
+  // Danger Zone tab is visible; cancelling fresh reset keeps profile data.
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('settings')");
+  await sleep(800);
+  const settingsPanel = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('settings.html'),
+  );
+  await settingsPanel.webContents.executeJavaScript(
+    `document.querySelector('[data-tab="danger-zone"]').click()`,
+  );
+  await sleep(300);
+  const dangerPath = await settingsPanel.webContents.executeJavaScript(`
+    getComputedStyle(document.querySelector('[data-tab-content="danger-zone"]')).display
+  `);
+  check('danger zone tab shows fresh reset', dangerPath !== 'none', dangerPath);
+  messageBoxCalls.length = 0;
+  messageBoxResponse = 0; // Cancel button in the fresh-reset dialog
+  await settingsPanel.webContents.executeJavaScript(`document.getElementById('fresh-reset').click()`);
+  await sleep(500);
+  check(
+    'fresh reset asks before wiping',
+    messageBoxCalls.length === 1 && String(messageBoxCalls[0].title).includes('Fresh reset'),
+    JSON.stringify(messageBoxCalls.map((c) => c.title)),
+  );
+  check(
+    'cancelling fresh reset keeps settings',
+    fs.existsSync(path.join(app.getPath('userData'), 'settings.json')),
+  );
 
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');

@@ -52,6 +52,7 @@
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
     bookmarkDisplay: $<HTMLSelectElement>('bookmark-display'),
     reset: $<HTMLButtonElement>('reset'),
+    freshReset: $<HTMLButtonElement>('fresh-reset'),
     googleServices: $<HTMLInputElement>('google-services'),
     runSetup: $<HTMLButtonElement>('run-setup'),
     sessionRestoreMode: $<HTMLSelectElement>('session-restore-mode'),
@@ -208,6 +209,7 @@
     );
   }
   els.runSetup.addEventListener('click', () => void api.openSetup());
+  els.freshReset.addEventListener('click', () => void api.freshReset());
   els.sessionRestoreMode.addEventListener('change', () => {
     const mode = els.sessionRestoreMode.value;
     queueUpdate({

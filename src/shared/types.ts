@@ -431,6 +431,8 @@ export interface JaklynApi {
   skipSetup(): Promise<void>;
   /** Reopen the setup wizard from settings. */
   openSetup(): Promise<void>;
+  /** Confirm, wipe all Jaklyn profile data, then relaunch. */
+  freshReset(): Promise<void>;
   /** Open the active page's source in a new tab. */
   viewSource(): Promise<void>;
   /** Pick a local file and open it as a tab. */

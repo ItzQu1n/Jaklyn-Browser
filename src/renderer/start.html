@@ -94,16 +94,16 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 52px;
-        height: 52px;
-        border-radius: 14px;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
         background: #26282f;
         overflow: hidden;
       }
       .tile-icon img {
         position: absolute;
-        width: 34px;
-        height: 34px;
+        width: 28px;
+        height: 28px;
         object-fit: contain;
       }
       .tile-letter {
@@ -176,6 +176,11 @@
     <form id="search">
       <input id="q" autofocus placeholder="Search the web or enter an address" />
     </form>
+    <!-- Rotating tip in the new tab footer (D13) -->
+    <div id="tip-footer" style="margin-top: 20px; font-size: 12px; color: #8b90a0;">
+      <div id="tip-text"></div>
+    </div>
+
     <p>Ctrl+T new tab · Ctrl+W close tab · Ctrl+L address bar</p>
     <div id="shortcuts" class="hidden">
       <div id="shortcut-row"></div>
@@ -258,22 +263,21 @@
           host = '';
         }
         const bare = host.replace(/^www\./, '');
-        // Generate a consistent color from the hostname.
-        let hash = 0;
-        for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-        const hue = hash % 360;
         const icon = document.createElement('span');
         icon.className = 'tile-icon';
-        // SVG icon: scalable vector circle with the site initials, no pixelation.
+
+        // Letter-tile fallback, shown only if every real icon source fails.
+        let hash = 0;
+        for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 32 32');
-        svg.setAttribute('width', '32');
-        svg.setAttribute('height', '32');
+        svg.setAttribute('width', '28');
+        svg.setAttribute('height', '28');
         const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         circle.setAttribute('cx', '16');
         circle.setAttribute('cy', '16');
         circle.setAttribute('r', '14');
-        circle.setAttribute('fill', `hsl(${hue} 45% 34%)`);
+        circle.setAttribute('fill', `hsl(${hash % 360} 45% 34%)`);
         svg.append(circle);
         const letter = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         letter.setAttribute('x', '16');
@@ -284,9 +288,29 @@
         letter.setAttribute('font-family', 'system-ui, sans-serif');
         letter.textContent = (bare[0] || '?').toUpperCase();
         svg.append(letter);
-        // Replace the span's innerHTML with the SVG data-string (inline SVG works
-        // without xmlns in all modern browsers; we strip the xmlns for simplicity).
-        icon.innerHTML = svg.outerHTML.replace(' xmlns="http://www.w3.org/2000/svg"', '');
+        icon.append(svg);
+
+        if (!host) return icon;
+        const isLocalHost =
+          bare === 'localhost' || bare.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+        const sources = [];
+        if (params.get('googleIcons') === '1' && !isLocalHost) {
+          sources.push(
+            `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url)}&sz=128`,
+          );
+        }
+        sources.push(`https://${host}/favicon.ico`);
+        const img = document.createElement('img');
+        img.alt = '';
+        let sourceIndex = 0;
+        img.addEventListener('load', () => svg.remove());
+        img.addEventListener('error', () => {
+          sourceIndex += 1;
+          if (sourceIndex < sources.length) img.src = sources[sourceIndex];
+          else img.remove();
+        });
+        img.src = sources[0];
+        icon.append(img);
         return icon;
       }
 
@@ -372,6 +396,26 @@
         shortcutsEl.classList.remove('hidden');
         renderShortcuts();
       }
+
+      // Rotating tip in the new tab footer (D13).
+      const tips = [
+        'Press Ctrl+T to open a new tab.',
+        'Press Ctrl+W to close the current tab.',
+        'Press Ctrl+L to focus the address bar.',
+        'Right-click a tab to close it.',
+        'Ctrl+Shift+T reopens the last closed tab.',
+        'Scroll to navigate between tabs.',
+        'Middle-click a link to open it in a new tab.',
+      ];
+      const tipFooter = document.getElementById('tip-footer');
+      const tipText = document.getElementById('tip-text');
+      let tipIndex = 0;
+      tipText.textContent = tips[0];
+      const tipTimer = setInterval(() => {
+        tipIndex = (tipIndex + 1) % tips.length;
+        tipText.textContent = tips[tipIndex];
+      }, 3000);
+      window.addEventListener('pagehide', () => clearInterval(tipTimer));
 
       // Warm up the connection so the first search does not pay for DNS/TLS.
       try {
