@@ -85,7 +85,7 @@ Gotchas:
 
 - **Repo dir contains a space** (`Jaklyn Browser`) — quote paths in scripts.
 - `npm run dist:engine` defaults to a hard-coded old-machine path:
-  `-c.electronDist=${JAKLYN_ELECTRON_DIST:-/home/sebastianq/electron-build/dist-runtime}`.
+  `-c.electronDist=${JAKLYN_ELECTRON_DIST:-$HOME/electron-build/dist-runtime}`.
   On the new machine either export `JAKLYN_ELECTRON_DIST` pointing at a
   pruned runtime dist (§9) or use plain `npm run dist` (stock Electron).
 - The app harness (`tests/app-test.js`) runs the **real** profile dir
@@ -329,7 +329,7 @@ Full state: [`ENGINE_PROGRESS.md`](ENGINE_PROGRESS.md). Highlights:
 - Pruning (`scripts/make-runtime-dist.sh`): stripped binary 282→176 MB,
   14 locales kept; runtime dist ~239 MB at `~/electron-build/dist-runtime`;
   AppImage ~96–114 MB. `npm run dist:engine` feeds it via
-  `${JAKLYN_ELECTRON_DIST:-/home/sebastianq/electron-build/dist-runtime}`.
+  `${JAKLYN_ELECTRON_DIST:-$HOME/electron-build/dist-runtime}`.
 - **No Jaklyn-authored patches yet** — value so far is ownership + a working
   patch loop. First real patch is milestone 11 (see ENGINE_PROGRESS).
 - Environment fixes (sysroot no-clobber merge, gperf patch, `.pc` prefixes,
@@ -338,7 +338,7 @@ Full state: [`ENGINE_PROGRESS.md`](ENGINE_PROGRESS.md). Highlights:
 - **Windows engine build is PAUSED** (no user-visible benefit until a real
   patch exists). VM `win11` (libvirt `qemu:///system`, 10 vCPU, 12 GiB,
   disk `/var/lib/libvirt/images/win11.qcow2`, host 15 GiB total — cap the VM,
-  don't exceed ~12 GiB). SSH: `ssh -i ~/.ssh/jaklyn_vm basti@192.168.122.79`.
+  don't exceed ~12 GiB). SSH: `ssh -i ~/.ssh/jaklyn_vm <user>@<vm-ip>`.
   Resume: boot VM → `ninja -j 5 -C C:\electron-src\src\out\Release electron`.
   Known in-checkout patches (SDK 10.0.26100 pin, rc.exe from
   chromium-browser-clang, ATL installed, D3D enum fix, DAWN_VERSION, clang
@@ -415,9 +415,9 @@ start-page shortcuts (user-requested, not a roadmap ID); D2/D3/D6/D8/D9/D10/D13.
 | --- | --- |
 | Bridge socket | `~/.config/Jaklyn Browser/bridge.sock` (override `JAKLYN_BRIDGE_SOCKET`) |
 | Bridge Windows pipe | `\\.\pipe\jaklyn-bridge` |
-| Custom engine dist | `$JAKLYN_ELECTRON_DIST` or `/home/sebastianq/electron-build/dist-runtime` |
+| Custom engine dist | `$JAKLYN_ELECTRON_DIST` or `$HOME/electron-build/dist-runtime` |
 | Registry pubkey (tests) | env `JAKLYN_REGISTRY_PUBKEY` |
 | Profile dir (Linux) | `~/.config/Jaklyn Browser/` (app name with space) |
-| VM SSH | `ssh -i ~/.ssh/jaklyn_vm basti@192.168.122.79` |
+| VM SSH | `ssh -i ~/.ssh/jaklyn_vm <user>@<vm-ip>` |
 | Signing key | `~/.config/jaklyn/registry-signing-key.pem` (**copy it**, §0) |
 | Test scratch | `/tmp/opencode/` (preferred temp area on this machine) |

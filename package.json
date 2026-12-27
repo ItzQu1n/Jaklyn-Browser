@@ -19,7 +19,7 @@
     "test": "npm run build && node tests/renderer-test.js && node --test tests/main-test.js",
     "test:app": "npm run build && electron tests/app-test.js --no-sandbox --ozone-platform=headless",
     "test:main": "npm run build && node --test tests/main-test.js",
-    "dist:engine": "npm run build && electron-builder --linux AppImage -c.electronDist=${JAKLYN_ELECTRON_DIST:-/home/sebastianq/electron-build/dist-runtime}"
+    "dist:engine": "npm run build && electron-builder --linux AppImage -c.electronDist=${JAKLYN_ELECTRON_DIST:-$HOME/electron-build/dist-runtime}"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
