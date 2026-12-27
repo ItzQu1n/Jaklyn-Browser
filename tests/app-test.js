@@ -42,10 +42,20 @@ const registryIndex = {
   extensions: [
     { id: 'fixture-ext', name: 'Fixture Extension', version: '1.0.0', description: 'from registry', source: 'native', license: 'MIT', package: 'packages/fixture.zip', sha256: packageHash },
     { id: 'bad-ext', name: 'Bad Extension', version: '1.0.0', description: 'bad hash', source: 'native', package: 'packages/fixture.zip', sha256: '0'.repeat(64) },
+    { id: 'fixture-ext-new', name: 'Simple Test Extension', version: '1.1.0', description: 'newer build', source: 'native', package: 'packages/fixture.zip', sha256: packageHash },
   ],
 };
 
 // Registry downloads go through Node's https module (see src/main/main.ts).
+// The registry index is signed; the harness uses a throwaway key pair.
+const registryKeyPair = crypto.generateKeyPairSync('ed25519');
+process.env.JAKLYN_REGISTRY_PUBKEY = registryKeyPair.publicKey.export({ type: 'spki', format: 'pem' });
+const registryJson = JSON.stringify(registryIndex);
+const registrySignature = crypto
+  .sign(null, Buffer.from(registryJson), registryKeyPair.privateKey)
+  .toString('base64');
+let tamperIndex = false;
+
 const httpsStub = {
   get: (url, _options, callback) => {
     const target = String(url);
@@ -59,9 +69,14 @@ const httpsStub = {
       if (error) request.emit('error', error);
     };
     setTimeout(() => {
-      if (target.endsWith('index.json')) {
+      if (target.endsWith('index.json.sig')) {
         callback(response);
-        response.emit('data', Buffer.from(JSON.stringify(registryIndex)));
+        response.emit('data', Buffer.from(registrySignature));
+        response.emit('end');
+      } else if (target.endsWith('index.json')) {
+        callback(response);
+        const served = tamperIndex ? registryJson.replace('fixture-ext', 'evil-ext') : registryJson;
+        response.emit('data', Buffer.from(served));
         response.emit('end');
       } else if (target.endsWith('fixture.zip')) {
         callback(response);
@@ -78,6 +93,10 @@ const httpsStub = {
 };
 
 let lastMenuTemplate = null;
+
+// Configurable native message box (quit-guard checks below).
+let messageBoxResponse = 1;
+const messageBoxCalls = [];
 const menuStub = {
   setApplicationMenu: () => {},
   buildFromTemplate: (template) => ({
@@ -95,9 +114,18 @@ Module._load = function (request, ...rest) {
         if (prop === 'BrowserWindow') return HeadlessWindow;
         if (prop === 'WebContentsView') return HeadlessView;
         if (prop === 'dialog') {
-          return { showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }) };
+          return {
+            showSaveDialog: async () => ({ canceled: false, filePath: '/tmp/opencode/print-test.pdf' }),
+            showMessageBox: async (_win, options) => {
+              messageBoxCalls.push(options);
+              return { response: messageBoxResponse };
+            },
+          };
         }
         if (prop === 'Menu') return menuStub;
+        // The real single-instance lock would make the harness quit while the
+        // user's browser is running.
+        if (prop === 'requestSingleInstanceLock') return () => true;
 
         return target[prop];
       },
@@ -105,6 +133,14 @@ Module._load = function (request, ...rest) {
   }
   return originalLoad.call(this, request, ...rest);
 };
+
+// A session saved by a previous run (the quit-guard checks close the window,
+// which flushes it) would restore extra tabs here and skew the first checks.
+try {
+  fs.rmSync(path.join(app.getPath('userData'), 'session.json'), { force: true });
+} catch {
+  // Nothing to clear.
+}
 
 require('../dist/main/main.js');
 
@@ -189,6 +225,19 @@ async function main() {
     (v) => typeof v.webContents !== 'undefined' && /^https?:/.test(v.webContents.getURL()),
   );
 
+  // Developer tools: page source opens a view-source tab.
+  await chrome.executeJavaScript('window.jaklyn.viewSource()');
+  await sleep(1200);
+  const sourceView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().startsWith('view-source:'),
+  );
+  check(
+    'view source opens a source tab',
+    !!sourceView,
+    sourceView ? sourceView.webContents.getURL() : 'none',
+  );
+  // The view-source renderer cannot be scripted, so only the tab itself is checked.
+
   await chrome.executeJavaScript("window.jaklyn.updateSettings({ bookmarksDisplay: 'bar' })");
   await sleep(800);
   const barBounds = activeTabView.getBounds();
@@ -233,6 +282,59 @@ async function main() {
   );
   await chrome.executeJavaScript('document.querySelector(".group-pill").click()');
   await sleep(300);
+
+  // Hover card: shown under the tab, inside the chrome band.
+  const hoverCard = await chrome.executeJavaScript(`(() => {
+    const tab = document.querySelector('.tab');
+    tab.dispatchEvent(new MouseEvent('mouseenter'));
+    const card = document.getElementById('tab-card');
+    const strip = document.getElementById('tabstrip').getBoundingClientRect();
+    const toolbar = document.getElementById('toolbar').getBoundingClientRect();
+    return {
+      hidden: card.classList.contains('hidden'),
+      top: parseFloat(card.style.top),
+      text: card.textContent,
+      chromeBottom: Math.max(strip.bottom, toolbar.bottom),
+    };
+  })()`);
+  check(
+    'tab hover card shown inside the chrome',
+    !hoverCard.hidden && hoverCard.text.length > 0 && hoverCard.top < hoverCard.chromeBottom,
+    JSON.stringify(hoverCard),
+  );
+  await chrome.executeJavaScript("document.querySelector('.tab').dispatchEvent(new MouseEvent('mouseleave'))");
+
+  // Duplicate tab from the tab context menu.
+  const tabsBeforeDuplicate = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  await chrome.executeJavaScript(
+    'document.querySelector(".tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 30 }))',
+  );
+  await sleep(400);
+  lastMenuTemplate.find((item) => item.label === 'Duplicate tab')?.click();
+  await sleep(600);
+  check(
+    'duplicate tab from menu',
+    (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === tabsBeforeDuplicate + 1,
+  );
+
+  // Recently closed: close an https tab, then right-click the empty strip.
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await sleep(900);
+  await chrome.executeJavaScript('[...document.querySelectorAll(".tab")].at(-1).querySelector(".close").click()');
+  await sleep(600);
+  lastMenuTemplate = null;
+  await chrome.executeJavaScript(
+    'document.getElementById("tabstrip").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 500, clientY: 20 }))',
+  );
+  await sleep(400);
+  check('recently closed menu lists tabs', Array.isArray(lastMenuTemplate) && lastMenuTemplate.length > 0);
+  const tabsBeforeReopen = await chrome.executeJavaScript('document.querySelectorAll(".tab").length');
+  lastMenuTemplate?.[0]?.click();
+  await sleep(700);
+  check(
+    'recently closed reopens the tab',
+    (await chrome.executeJavaScript('document.querySelectorAll(".tab").length')) === tabsBeforeReopen + 1,
+  );
 
   // Zoom in and reset.
   await chrome.executeJavaScript(
@@ -528,6 +630,37 @@ async function main() {
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(notifyId)})`);
   await sleep(300);
 
+  // Updating replaces the old copy (extension ids are path-derived).
+  await chrome.executeJavaScript(`window.jaklyn.installRegistryExtension('fixture-ext-new')`);
+  await sleep(700);
+  const afterUpdate = await chrome.executeJavaScript(
+    'window.jaklyn.getExtensions().then((l) => l.filter((e) => e.name === "Simple Test Extension").length)',
+  );
+  check('registry update replaces the old copy', afterUpdate === 1, String(afterUpdate));
+
+  // Store panel lists the registry.
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('store')");
+  await sleep(1200);
+  const storeView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('store.html'),
+  );
+  check('store panel opened', !!storeView);
+  if (storeView) {
+    const storeCards = await waitFor(
+      async () =>
+        (await storeView.webContents.executeJavaScript('document.querySelectorAll(".card").length')) > 0,
+    );
+    check('store panel lists entries', storeCards);
+  }
+
+  // A tampered index must be rejected by the signature check.
+  tamperIndex = true;
+  const tampered = await chrome.executeJavaScript(
+    `window.jaklyn.getExtensionRegistry().then(() => 'no-error').catch(() => 'rejected')`,
+  );
+  check('registry rejects a bad signature', tampered === 'rejected', tampered);
+  tamperIndex = false;
+
   const extensionId = await chrome.executeJavaScript('window.jaklyn.getExtensions().then((l) => l[0].id)');
   await chrome.executeJavaScript(`window.jaklyn.removeExtension(${JSON.stringify(extensionId)})`);
   await sleep(500);
@@ -571,6 +704,19 @@ async function main() {
     tabCountReopened === tabCountBefore,
     `${tabCountBefore} -> ${tabCountReopened}`,
   );
+
+  // Wallpaper: uploaded through IPC, the start page picks it up on reload.
+  const startView = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  await chrome.executeJavaScript("window.jaklyn.uploadWallpaper('wp.png', new Uint8Array([1, 2, 3]).buffer)");
+  await sleep(1500);
+  const wallpaperStyle = startView
+    ? await startView.webContents.executeJavaScript('document.body.style.backgroundImage')
+    : '';
+  check('wallpaper applied to start page', String(wallpaperStyle).includes('wallpaper.png'), String(wallpaperStyle).slice(0, 90));
+  await chrome.executeJavaScript('window.jaklyn.removeWallpaper()');
+  await sleep(800);
 
   // Private mode: same window switches session on and off.
   check('normal tabs use the persistent session', pageView.webContents.session.isPersistent());
@@ -633,6 +779,181 @@ async function main() {
   await sleep(500);
   const historyAfterClear = await chrome.executeJavaScript('window.jaklyn.getHistory().then((h) => h.length)');
   check('clear browsing data wipes history', historyAfterClear === 0, String(historyAfterClear));
+
+  // Scroll memory (U8): scroll a tall page, leave, come back, land in place.
+  const http = require('node:http');
+  const tallServer = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<html><body style="margin:0"><div style="height:4000px">tall</div></body></html>');
+  });
+  await new Promise((resolve) => tallServer.listen(0, '127.0.0.1', resolve));
+  const tallUrl = `http://127.0.0.1:${tallServer.address().port}/page`;
+  const findTabView = (needle) =>
+    win.contentView.children.find(
+      (v) => typeof v.webContents !== 'undefined' && !v.webContents.isDestroyed() && v.webContents.getURL().includes(needle),
+    );
+  try {
+    await chrome.executeJavaScript(`window.jaklyn.newTab(${JSON.stringify(tallUrl)})`);
+    await waitFor(async () => (await findTabView('127.0.0.1')?.webContents.executeJavaScript('document.readyState')) === 'complete');
+    const tallView = findTabView('127.0.0.1');
+    await tallView.webContents.executeJavaScript('window.scrollTo(0, 1200)');
+    await sleep(600); // let the throttled scroll report reach the store
+    await tallView.webContents.loadURL('https://example.com/');
+    await sleep(1200);
+    await tallView.webContents.loadURL(tallUrl);
+    await sleep(1200);
+    const restoredY = await tallView.webContents.executeJavaScript('window.scrollY');
+    check('scroll position restored on revisit', restoredY > 1000, String(restoredY));
+
+    // Private windows must not leak scroll positions to disk.
+    await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+    await sleep(1500);
+    const privateScrollUrl = `${tallUrl}?private=1`;
+    await chrome.executeJavaScript(`window.jaklyn.newTab(${JSON.stringify(privateScrollUrl)})`);
+    await waitFor(
+      async () => (await findTabView('private=1')?.webContents.executeJavaScript('document.readyState')) === 'complete',
+    );
+    const privateScrollView = findTabView('private=1');
+    await privateScrollView.webContents.executeJavaScript('window.scrollTo(0, 1500)');
+    await sleep(600);
+    await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+    await sleep(1200);
+    const scrollFile = path.join(app.getPath('userData'), 'scroll.json');
+    const storedScroll = fs.existsSync(scrollFile) ? JSON.parse(fs.readFileSync(scrollFile, 'utf8')) : {};
+    check('private scroll positions are not saved', !(privateScrollUrl in storedScroll));
+  } finally {
+    tallServer.close();
+  }
+
+  // Quit guard (U9): no prompt at 4 tabs, prompt at 5, confirm bypasses after.
+  // A harness listener prevents every test close from destroying the window.
+  win.on('close', (event) => event.preventDefault());
+  const httpTabCount = () =>
+    win.contentView.children.filter(
+      (v) =>
+        typeof v.webContents !== 'undefined' &&
+        !v.webContents.isDestroyed() &&
+        /^https?:/i.test(v.webContents.getURL()),
+    ).length;
+  while (httpTabCount() > 4) {
+    await chrome.executeJavaScript('[...document.querySelectorAll(".tab .close")].pop().click()');
+    await sleep(400);
+  }
+  while (httpTabCount() < 4) {
+    await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+    await sleep(500);
+  }
+  messageBoxCalls.length = 0;
+  win.close();
+  await sleep(700);
+  check('no quit prompt below five tabs', messageBoxCalls.length === 0 && !win.isDestroyed(), String(messageBoxCalls.length));
+
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await waitFor(async () => httpTabCount() === 5);
+  messageBoxResponse = 1; // Cancel
+  win.close();
+  await sleep(700);
+  check(
+    'quit prompt at five tabs',
+    messageBoxCalls.length === 1 && String(messageBoxCalls[0].message).includes('5') && !win.isDestroyed(),
+    JSON.stringify(messageBoxCalls.map((c) => c.message)),
+  );
+
+  messageBoxResponse = 0; // Close tabs
+  win.close();
+  await sleep(700);
+  check('confirming close asks only once', messageBoxCalls.length === 2, String(messageBoxCalls.length));
+  win.close();
+  await sleep(500);
+  check('confirmed window does not prompt again', messageBoxCalls.length === 2 && !win.isDestroyed(), String(messageBoxCalls.length));
+
+  // Start shortcuts: bridge only on the start page; save, render, form, remove.
+  const shortcutStartView = findTabView('start.html');
+  check(
+    'shortcut bridge present on start page',
+    !!shortcutStartView &&
+      (await shortcutStartView.webContents.executeJavaScript(`typeof window.jaklynShortcuts?.save`)) === 'function',
+  );
+  await chrome.executeJavaScript('window.jaklyn.newTab("https://example.com/")');
+  await waitFor(async () => findTabView('example.com')?.webContents.getURL().startsWith('https://example.com/'));
+  const webShortcutsBridge = await findTabView('example.com').webContents.executeJavaScript(
+    `typeof window.jaklynShortcuts`,
+  );
+  check('no shortcut bridge on web pages', webShortcutsBridge === 'undefined', webShortcutsBridge);
+
+  await shortcutStartView.webContents.executeJavaScript(
+    `window.jaklynShortcuts.save([{ name: 'Example', url: 'example.com' }]); 'started'`,
+  );
+  const savedShortcuts = await waitFor(
+    async () =>
+      (await chrome.executeJavaScript('window.jaklyn.getSettings().then((s) => JSON.stringify(s.startShortcuts))')) ===
+      JSON.stringify([{ name: 'Example', url: 'https://example.com/' }]),
+  );
+  check('shortcut saved and normalized', savedShortcuts);
+  const tileLabels = async () =>
+    shortcutStartView.webContents.executeJavaScript(
+      `[...document.querySelectorAll('#shortcut-row .tile .tile-label')].map((el) => el.textContent).join(',')`,
+    );
+  check('shortcut tile rendered after reload', await waitFor(async () => (await tileLabels()) === 'Example,Add shortcut'));
+  check(
+    'shortcut icon renders',
+    await waitFor(async () => {
+      const hasIcon = await shortcutStartView.webContents.executeJavaScript(
+        `document.querySelector('#shortcut-row .tile-icon') !== null`,
+      );
+      return hasIcon;
+    }),
+  );
+
+  // Add a second tile through the on-page form.
+  await shortcutStartView.webContents.executeJavaScript(`document.querySelector('#shortcut-row .tile:last-child').click()`);
+  await shortcutStartView.webContents.executeJavaScript(`
+    document.getElementById('shortcut-name').value = 'Docs';
+    document.getElementById('shortcut-url').value = 'developer.mozilla.org';
+    document.getElementById('shortcut-form').requestSubmit();
+  `);
+  check(
+    'shortcut added through the form',
+    await waitFor(async () => (await tileLabels()) === 'Example,Docs,Add shortcut'),
+  );
+
+  await shortcutStartView.webContents.executeJavaScript(`window.jaklynShortcuts.save([]); 'started'`);
+  check('shortcuts removed', await waitFor(async () => (await tileLabels()) === 'Add shortcut'));
+
+  const accentHex = await chrome.executeJavaScript('window.jaklyn.getSettings().then((s) => s.accentColor)');
+  const accentRgb = `rgb(${[1, 3, 5].map((i) => parseInt(accentHex.slice(i, i + 2), 16)).join(', ')})`;
+  const addTileBg = await shortcutStartView.webContents.executeJavaScript(
+    `getComputedStyle(document.querySelector('#shortcut-row .tile:last-child .tile-icon')).backgroundColor`,
+  );
+  check('add tile uses the accent color', addTileBg === accentRgb, `${addTileBg} vs ${accentRgb}`);
+
+  // Danger Zone tab is visible; cancelling fresh reset keeps profile data.
+  await chrome.executeJavaScript("window.jaklyn.setOpenPanel('settings')");
+  await sleep(800);
+  const settingsPanel = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('settings.html'),
+  );
+  await settingsPanel.webContents.executeJavaScript(
+    `document.querySelector('[data-tab="danger-zone"]').click()`,
+  );
+  await sleep(300);
+  const dangerPath = await settingsPanel.webContents.executeJavaScript(`
+    getComputedStyle(document.querySelector('[data-tab-content="danger-zone"]')).display
+  `);
+  check('danger zone tab shows fresh reset', dangerPath !== 'none', dangerPath);
+  messageBoxCalls.length = 0;
+  messageBoxResponse = 0; // Cancel button in the fresh-reset dialog
+  await settingsPanel.webContents.executeJavaScript(`document.getElementById('fresh-reset').click()`);
+  await sleep(500);
+  check(
+    'fresh reset asks before wiping',
+    messageBoxCalls.length === 1 && String(messageBoxCalls[0].title).includes('Fresh reset'),
+    JSON.stringify(messageBoxCalls.map((c) => c.title)),
+  );
+  check(
+    'cancelling fresh reset keeps settings',
+    fs.existsSync(path.join(app.getPath('userData'), 'settings.json')),
+  );
 
   const failed = results.some(([, ok]) => !ok);
   console.log(failed ? 'SOME CHECKS FAILED' : 'ALL APP CHECKS PASSED');

@@ -55,6 +55,19 @@
         background: #31343d;
         color: #e8e9ee;
       }
+      .danger-tab {
+        color: #e06b6b;
+      }
+      .danger-tab.active {
+        color: #ff8a80;
+      }
+      .button.dangerous {
+        border-color: #6e3434;
+        color: #ff8a80;
+      }
+      .button.dangerous:hover {
+        background: #3a2328;
+      }
       #content {
         flex: 1;
         overflow-y: auto;
@@ -89,6 +102,15 @@
       .row select {
         width: 150px;
         flex: 0 0 150px;
+      }
+      input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .hidden {
+        display: none;
       }
       input[type='color'] {
         width: 44px;
@@ -165,6 +187,8 @@
       <button class="tab-btn active" data-tab="appearance">Appearance</button>
       <button class="tab-btn" data-tab="layout">Layout</button>
       <button class="tab-btn" data-tab="search">Search</button>
+      <button class="tab-btn" data-tab="features">Features</button>
+      <button class="tab-btn danger-tab" data-tab="danger-zone">Danger Zone!!</button>
     </nav>
     <div id="content">
       <section class="active" data-tab-content="appearance">
@@ -187,6 +211,15 @@
           <button id="remove-font" class="button" disabled>Remove</button>
         </div>
         <div class="hint">Uploads accept .ttf, .otf, .woff and .woff2 files.</div>
+
+        <h2 style="margin-top: 14px">Wallpaper</h2>
+        <div class="font-actions">
+          <label class="button" for="wallpaper-upload">Choose wallpaper…</label>
+          <input id="wallpaper-upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" />
+          <span id="wallpaper-name" class="font-name">No wallpaper</span>
+          <button id="remove-wallpaper" class="button" disabled>Remove</button>
+        </div>
+        <div class="hint">Images, GIFs and MP4/WebM videos. Shown on the new tab page.</div>
 
         <button id="reset" class="button">Reset appearance</button>
       </section>
@@ -221,6 +254,107 @@
         <h2>Search engine</h2>
         <select id="search-engine" aria-label="Search engine"></select>
         <div class="hint">Used by the address bar and the new tab page.</div>
+      </section>
+
+      <section data-tab-content="features">
+        <h2>Privacy</h2>
+        <div class="row">
+          <label for="google-services">Google services<span class="hint">Applies on restart.</span></label>
+          <input id="google-services" type="checkbox" />
+        </div>
+
+        <h2 style="margin-top: 14px">Browser features</h2>
+        <div class="row">
+          <label for="feature-tabGroups">Tab groups</label>
+          <input id="feature-tabGroups" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-verticalTabs">Vertical tab strip</label>
+          <input id="feature-verticalTabs" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="session-restore-mode">Session restore</label>
+          <select id="session-restore-mode">
+            <option value="auto">Restore automatically</option>
+            <option value="ask">Ask on startup</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="feature-bookmarks">Bookmarks</label>
+          <input id="feature-bookmarks" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-downloads">Downloads panel</label>
+          <input id="feature-downloads" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-history">History</label>
+          <input id="feature-history" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-extensions">Extensions</label>
+          <input id="feature-extensions" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-privateMode">Private mode</label>
+          <input id="feature-privateMode" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-findBar">Find bar</label>
+          <input id="feature-findBar" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-zoomMemory">Per-site zoom</label>
+          <input id="feature-zoomMemory" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-scrollMemory">Scroll memory</label>
+          <input id="feature-scrollMemory" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-quitGuard">Ask before closing many tabs</label>
+          <input id="feature-quitGuard" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-startShortcuts">Start page shortcuts</label>
+          <input id="feature-startShortcuts" type="checkbox" />
+        </div>
+        <h2 style="margin-top: 14px">Developer tools</h2>
+        <div class="row">
+          <label for="feature-aiBridge">AI tools bridge</label>
+          <input id="feature-aiBridge" type="checkbox" />
+        </div>
+        <div class="hint">A local socket that lets OpenCode read and drive this browser. Nothing listens while it is off.</div>
+        <div class="row">
+          <label for="feature-devViewSource">View page source</label>
+          <input id="feature-devViewSource" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-devLocalFiles">Open local files</label>
+          <input id="feature-devLocalFiles" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-devMobileEmulation">Mobile emulation</label>
+          <input id="feature-devMobileEmulation" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="feature-devJsonViewer">JSON viewer</label>
+          <input id="feature-devJsonViewer" type="checkbox" />
+        </div>
+        <div class="hint">Turning a feature off disables it completely; saved data is kept for when you turn it back on.</div>
+
+        <button id="run-setup" class="button" style="margin-top: 14px">Run setup again</button>
+      </section>
+
+      <section data-tab-content="danger-zone">
+        <h2>Danger Zone!!</h2>
+        <p class="hint" style="color: #e06b6b;">
+          <strong>Fresh reset permanently deletes your settings, session, scroll positions, zoom levels, history, bookmarks, extensions, fonts and wallpapers, then relaunches Jaklyn.</strong> This cannot be undone.
+        </p>
+        <div class="row">
+          <button id="fresh-reset" class="button dangerous">Fresh reset</button>
+        </div>
       </section>
     </div>
     <script src="settings.js"></script>

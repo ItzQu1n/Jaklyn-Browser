@@ -54,6 +54,16 @@ export class ZoomStore {
   }
 }
 
+/**
+ * Zoom level after a step (delta +1 in, -1 out, 0 reset), clamped.
+ * `current` is the page's live level, `stored` the remembered level for its
+ * site - absent when per-site memory is turned off, and zoom still works.
+ */
+export function nextZoomLevel(current: number, stored: number | undefined, delta: number): number {
+  if (delta === 0) return 0;
+  return clamp(Math.round((stored ?? current) + delta));
+}
+
 function originOf(url: string): string | null {
   try {
     const parsed = new URL(url);

@@ -24,4 +24,5 @@ The full engineering guide (architecture, conventions, recipes, testing) lives i
 ## Release
 
 - Always package for Linux as an **AppImage** (`npm run dist`), output in `release/`.
+- After every packaged build, copy the AppImage to `~/Dropbox/` as well - it is a standing requirement.
 - The target platform is Linux (Fedora host); no other installers are needed.

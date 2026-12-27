@@ -12,6 +12,10 @@
     find: () => void api.openFind(),
     print: () => void api.printPage(),
     'pop-out-media': () => void api.popOutMedia(),
+    'view-source': () => void api.viewSource(),
+    'open-file': () => void api.openLocalFile(),
+    'toggle-emulation': () => void api.toggleMobileEmulation(),
+    'pretty-json': () => void api.prettyPrintJson(),
     'zoom-in': () => void api.zoomIn(),
     'zoom-out': () => void api.zoomOut(),
     'zoom-reset': () => void api.zoomReset(),
@@ -33,6 +37,14 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') void api.setOpenPanel('none');
+  });
+
+  // Hide entries whose feature is turned off.
+  void api.getSettings().then((values) => {
+    for (const item of document.querySelectorAll<HTMLElement>('[data-feature]')) {
+      const name = item.dataset.feature as FeatureName;
+      item.classList.toggle('hidden', values?.features?.[name] === false);
+    }
   });
 
   // Show whether this window is already in private mode.

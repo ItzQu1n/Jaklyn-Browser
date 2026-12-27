@@ -13,6 +13,7 @@ import {
   TabState,
 } from '../shared/types';
 import { toUrl } from './urls';
+import { nextZoomLevel } from './zoom';
 
 export interface TabManagerOptions {
   /** Absolute path to the local new-tab page. */
@@ -51,12 +52,17 @@ export interface TabManagerOptions {
   onFoundInPage?: (result: { matches: number; activeMatchOrdinal: number }) => void;
   /** Per-site zoom persistence. */
   zoomStore?: { get(url: string): number; set(url: string, level: number): number };
+  /** Per-URL scroll position persistence. */
+  scrollStore?: { get(url: string): number | undefined; set(url: string, y: number): void };
+  /** Whether the owning window is currently private (nothing is remembered then). */
+  isPrivate?: () => boolean;
   /** Called for right-clicks inside a page. */
   onContextMenu?: (params: ContextMenuParams, wc: WebContents) => void;
 }
 
 interface ClosedTab {
   url: string;
+  title: string;
 }
 
 interface Tab {
@@ -68,6 +74,9 @@ interface Tab {
   loading: boolean;
   pinned: boolean;
   groupId: string | null;
+  audible: boolean;
+  muted: boolean;
+  emulating: boolean;
 }
 
 const GROUP_COLORS = ['#7cc4ff', '#ff8a80', '#ffd180', '#b9f6ca', '#d1c4e9', '#ff80ab'];
@@ -115,6 +124,31 @@ export class TabManager {
     return tab ? { id: tab.id, url: tab.url, title: tab.title } : null;
   }
 
+  /** Record a scroll position reported by a tab's preload. */
+  reportScroll(wc: WebContents, y: unknown, url?: unknown): void {
+    if (!this.opts.scrollStore || this.opts.isPrivate?.()) return;
+    if (typeof y !== 'number' || !Number.isFinite(y) || y < 0) return;
+    for (const tab of this.tabs.values()) {
+      if (tab.view.webContents !== wc) continue;
+      // Prefer the URL the reporting page itself supplied (a pagehide report
+      // can land after the tab navigated); fall back to the tab's current URL.
+      const key =
+        typeof url === 'string' && /^https?:/i.test(url) && url.length <= 8192 ? url : tab.url;
+      if (/^https?:/i.test(key)) this.opts.scrollStore.set(key, y);
+      return;
+    }
+  }
+
+  /** Whether a tab's web contents is showing the local start page. */
+  isStartPageTab(wc: WebContents): boolean {
+    for (const tab of this.tabs.values()) {
+      if (tab.view.webContents === wc) {
+        return tab.url.startsWith('file://') && tab.url.includes('start.html');
+      }
+    }
+    return false;
+  }
+
   /** Whether the given web contents belongs to one of this manager's tabs. */
   owns(wc: WebContents): boolean {
     for (const tab of this.tabs.values()) {
@@ -137,11 +171,13 @@ export class TabManager {
         canGoForward: history.canGoForward(),
         pinned: tab.pinned,
         groupId: tab.groupId,
+        audible: tab.audible,
+        muted: tab.muted,
       };
     });
   }
 
-  newTab(url?: string): void {
+  newTab(url?: string): number {
     const id = this.nextId++;
     const view = new WebContentsView({
       webPreferences: {
@@ -162,6 +198,9 @@ export class TabManager {
       loading: false,
       pinned: false,
       groupId: null,
+      audible: false,
+      muted: false,
+      emulating: false,
     };
     this.tabs.set(id, tab);
     this.order.push(id);
@@ -178,6 +217,7 @@ export class TabManager {
     }
 
     this.activateTab(id);
+    return id;
   }
 
   closeTab(id: number): void {
@@ -186,7 +226,7 @@ export class TabManager {
 
     const index = this.order.indexOf(id);
     if (/^https?:/i.test(tab.url)) {
-      this.closedTabs.push({ url: tab.url });
+      this.closedTabs.push({ url: tab.url, title: tab.title });
       if (this.closedTabs.length > 25) this.closedTabs.shift();
       this.opts.onTabClosed?.(tab.url);
     }
@@ -299,10 +339,119 @@ export class TabManager {
   /** Adjust the active tab's zoom: +1 in, -1 out, 0 reset. */
   zoom(delta: number): void {
     const tab = this.activeTab();
-    if (!tab || !this.opts.zoomStore) return;
-    const level = delta === 0 ? 0 : this.opts.zoomStore.get(tab.url) + delta;
-    const applied = this.opts.zoomStore.set(tab.url, level);
-    tab.view.webContents.setZoomLevel(applied);
+    if (!tab) return;
+    const wc = tab.view.webContents;
+    const level = nextZoomLevel(wc.getZoomLevel(), this.opts.zoomStore?.get(tab.url), delta);
+    const applied = this.opts.zoomStore ? this.opts.zoomStore.set(tab.url, level) : level;
+    wc.setZoomLevel(applied);
+  }
+
+  /** Open the active page's source in a new tab. */
+  viewSource(): void {
+    const tab = this.activeTab();
+    if (!tab || !/^https?:/i.test(tab.url)) return;
+    this.newTab(`view-source:${tab.url}`);
+  }
+
+  /** Toggle mobile device emulation on the active tab; returns the new state. */
+  toggleMobileEmulation(): boolean {
+    const tab = this.activeTab();
+    if (!tab) return false;
+    const wc = tab.view.webContents;
+    tab.emulating = !tab.emulating;
+    if (tab.emulating) {
+      wc.enableDeviceEmulation({
+        screenPosition: 'mobile',
+        screenSize: { width: 390, height: 844 },
+        viewPosition: { x: 0, y: 0 },
+        viewSize: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        scale: 1,
+      });
+    } else {
+      wc.disableDeviceEmulation();
+    }
+    return tab.emulating;
+  }
+
+  /** Pretty-print the active page when it is raw JSON; returns what happened. */
+  async prettyPrintJson(): Promise<string> {
+    const tab = this.activeTab();
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const raw = document.body ? document.body.innerText : '';
+      let data;
+      try { data = JSON.parse(raw); } catch { return 'not-json'; }
+      const pre = document.createElement('pre');
+      pre.style.cssText = 'margin:0;padding:16px;white-space:pre-wrap;word-break:break-word;font:13px monospace;color:#e8e9ee;background:#16171b;min-height:100vh';
+      pre.textContent = JSON.stringify(data, null, 2);
+      document.body.replaceChildren(pre);
+      return 'formatted';
+    })()`;
+    return String(await tab.view.webContents.executeJavaScript(script).catch(() => 'error'));
+  }
+
+  /** Navigate one tab (default: the active one), for AI tools. */
+  navigateTab(id: number | undefined, url: string): void {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (tab) void tab.view.webContents.loadURL(toUrl(url, this.searchUrl()));
+  }
+
+  /** Click the first element matching a CSS selector in a tab, for AI tools. */
+  async clickTab(id: number | undefined, selector: string): Promise<string> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'not-found';
+      el.scrollIntoView({ block: 'center' });
+      el.click();
+      return 'clicked';
+    })()`;
+    return String(
+      await tab.view.webContents
+        .executeJavaScript(script)
+        .catch((error: Error) => `error: ${error.message}`),
+    );
+  }
+
+  /** Type into the first element matching a CSS selector in a tab, for AI tools. */
+  async typeInTab(id: number | undefined, selector: string, text: string): Promise<string> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return 'no-tab';
+    const script = `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'not-found';
+      el.focus();
+      const value = ${JSON.stringify(text)};
+      if (el.isContentEditable) {
+        el.textContent = value;
+      } else {
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+        if (setter) setter.call(el, value); else el.value = value;
+      }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'typed';
+    })()`;
+    return String(
+      await tab.view.webContents
+        .executeJavaScript(script)
+        .catch((error: Error) => `error: ${error.message}`),
+    );
+  }
+
+  /** Title, URL and visible text of a tab (default: the active one), for AI tools. */
+  async readTab(
+    id?: number,
+  ): Promise<{ id: number; title: string; url: string; text: string } | null> {
+    const tab = id === undefined ? this.activeTab() : this.tabs.get(id);
+    if (!tab) return null;
+    const text = await tab.view.webContents
+      .executeJavaScript('document.body ? document.body.innerText : ""')
+      .catch(() => '');
+    return { id: tab.id, title: tab.title, url: tab.url, text: String(text ?? '').slice(0, 20000) };
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {
@@ -329,6 +478,44 @@ export class TabManager {
   reopenClosedTab(): void {
     const entry = this.closedTabs.pop();
     if (entry) this.newTab(entry.url);
+  }
+
+  /** Closed tabs, newest first, for the recently-closed menu. */
+  getClosedTabs(): ClosedTab[] {
+    return [...this.closedTabs].reverse();
+  }
+
+  /** Reopen one entry of getClosedTabs() by its index (newest first). */
+  reopenClosedTabAt(index: number): void {
+    const position = this.closedTabs.length - 1 - index;
+    const entry = this.closedTabs[position];
+    if (!entry) return;
+    this.closedTabs.splice(position, 1);
+    this.newTab(entry.url);
+  }
+
+  /** Open a copy of a tab right after the original and activate it. */
+  duplicateTab(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    const index = this.order.indexOf(id);
+    const before = new Set(this.tabs.keys());
+    this.newTab(/^https?:/i.test(tab.url) ? tab.url : undefined);
+
+    const created = [...this.tabs.keys()].find((other) => !before.has(other));
+    if (created === undefined) return;
+    this.order = this.order.filter((other) => other !== created);
+    this.order.splice(index + 1, 0, created);
+    this.emit();
+  }
+
+  /** Mute or unmute a tab's audio. */
+  setMuted(id: number, muted: boolean): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    tab.view.webContents.setAudioMuted(muted);
+    tab.muted = muted;
+    this.emit();
   }
 
   /** Replace all tabs with a restored session. */
@@ -496,6 +683,19 @@ export class TabManager {
       tab.favicon = favicons[0] ?? null;
       this.emit();
     });
+    wc.on('audio-state-changed', () => {
+      tab.audible = wc.isCurrentlyAudible();
+      tab.muted = wc.isAudioMuted();
+      this.emit();
+    });
+    wc.on('did-finish-load', () => {
+      if (this.opts.isPrivate?.()) return;
+      const y = this.opts.scrollStore?.get(tab.url);
+      if (y && y > 0 && !wc.isDestroyed()) {
+        void wc.executeJavaScript(`window.scrollTo(0, ${Math.round(y)})`).catch(() => {});
+      }
+    });
+
     wc.on('did-navigate', (_event, url) => {
       tab.url = url;
       tab.favicon = null;
@@ -504,7 +704,11 @@ export class TabManager {
       this.emit();
     });
 
-    wc.on('context-menu', (_event, params) => this.opts.onContextMenu?.(params, wc));
+    wc.on('context-menu', (_event, params) => {
+      // The start page handles right-clicks itself (shortcut tile editing).
+      if (tab.url.startsWith('file://') && tab.url.includes('start.html')) return;
+      this.opts.onContextMenu?.(params, wc);
+    });
 
     wc.on('found-in-page', (_event, result) => {
       this.opts.onFoundInPage?.({

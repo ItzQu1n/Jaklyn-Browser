@@ -35,6 +35,10 @@ const api: JaklynApi = {
   zoomOut: () => ipcRenderer.invoke('zoom:out') as Promise<void>,
   zoomReset: () => ipcRenderer.invoke('zoom:reset') as Promise<void>,
   togglePin: (id: number) => ipcRenderer.invoke('tab:pin', id) as Promise<void>,
+  setTabMuted: (id: number, muted: boolean) =>
+    ipcRenderer.invoke('tab:mute', id, muted) as Promise<void>,
+  showClosedTabsMenu: (x: number, y: number) =>
+    ipcRenderer.invoke('tabs:closed-menu', x, y) as Promise<void>,
   openFind: () => ipcRenderer.invoke('find:open') as Promise<void>,
   findQuery: (text: string, forward: boolean, findNext: boolean) =>
     ipcRenderer.invoke('find:query', text, forward, findNext) as Promise<void>,
@@ -87,9 +91,21 @@ const api: JaklynApi = {
   uploadFont: (name: string, data: ArrayBuffer) =>
     ipcRenderer.invoke('settings:upload-font', name, data) as Promise<Settings>,
   removeCustomFont: () => ipcRenderer.invoke('settings:remove-font') as Promise<Settings>,
+  uploadWallpaper: (name: string, data: ArrayBuffer) =>
+    ipcRenderer.invoke('settings:upload-wallpaper', name, data) as Promise<Settings>,
+  removeWallpaper: () => ipcRenderer.invoke('settings:remove-wallpaper') as Promise<Settings>,
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen') as Promise<void>,
   setOpenPanel: (panel: PanelMode) =>
     ipcRenderer.invoke('chrome:open-panel', panel) as Promise<void>,
+  finishSetup: (patch: Partial<Settings>) =>
+    ipcRenderer.invoke('setup:finish', patch) as Promise<void>,
+  skipSetup: () => ipcRenderer.invoke('setup:skip') as Promise<void>,
+  openSetup: () => ipcRenderer.invoke('setup:open') as Promise<void>,
+  freshReset: () => ipcRenderer.invoke('settings:fresh-reset') as Promise<void>,
+  viewSource: () => ipcRenderer.invoke('dev:view-source') as Promise<void>,
+  openLocalFile: () => ipcRenderer.invoke('dev:open-file') as Promise<void>,
+  toggleMobileEmulation: () => ipcRenderer.invoke('dev:toggle-emulation') as Promise<boolean>,
+  prettyPrintJson: () => ipcRenderer.invoke('dev:pretty-json') as Promise<string>,
   openDownloadedFile: (savePath: string) =>
     ipcRenderer.invoke('downloads:open-file', savePath) as Promise<void>,
   showDownloadedFile: (savePath: string) =>

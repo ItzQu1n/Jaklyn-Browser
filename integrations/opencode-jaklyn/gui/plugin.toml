@@ -1,0 +1,7 @@
+id = "jaklyn"
+name = "Jaklyn"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.ts"
+description = "See and read the tabs of the Jaklyn browser"
+capabilities = ["server-rpc"]

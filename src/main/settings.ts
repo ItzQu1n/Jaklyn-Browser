@@ -3,9 +3,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   CustomFont,
+  DEFAULT_FEATURES,
   DEFAULT_SEARCH_ENGINE,
+  FeatureSettings,
   SEARCH_ENGINES,
   Settings,
+  normalizeFeatures,
+  normalizeStartShortcuts,
   searchEngineById,
 } from '../shared/types';
 
@@ -18,6 +22,12 @@ const DEFAULTS: Settings = {
   toolbarPosition: 'top',
   tabStripPosition: 'top',
   bookmarksDisplay: 'panel',
+  wallpaper: null,
+  setupComplete: false,
+  googleServices: true,
+  features: DEFAULT_FEATURES,
+  sessionRestoreAsk: false,
+  startShortcuts: [],
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -38,15 +48,27 @@ interface StoredSettings extends Settings {
   customFont: StoredFont | null;
 }
 
+const WALLPAPER_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
 /** Persists appearance settings (and the uploaded font) in the userData directory. */
 export class SettingsStore {
   private readonly file: string;
   private readonly fontsDir: string;
+  private readonly wallpapersDir: string;
   private values: StoredSettings;
 
   constructor() {
     this.file = path.join(app.getPath('userData'), 'settings.json');
     this.fontsDir = path.join(app.getPath('userData'), 'fonts');
+    this.wallpapersDir = path.join(app.getPath('userData'), 'wallpapers');
     this.values = { ...DEFAULTS, customFont: null };
 
     try {
@@ -71,6 +93,12 @@ export class SettingsStore {
         if (['panel', 'bar', 'both'].includes(raw.bookmarksDisplay as string)) {
           this.values.bookmarksDisplay = raw.bookmarksDisplay as 'panel' | 'bar' | 'both';
         }
+        if (typeof raw.wallpaper === 'string') this.values.wallpaper = raw.wallpaper;
+        this.values.features = normalizeFeatures(raw.features as Partial<FeatureSettings> | undefined);
+        if (typeof raw.googleServices === 'boolean') this.values.googleServices = raw.googleServices;
+        if (typeof raw.setupComplete === 'boolean') this.values.setupComplete = raw.setupComplete;
+        if (typeof raw.sessionRestoreAsk === 'boolean') this.values.sessionRestoreAsk = raw.sessionRestoreAsk;
+        this.values.startShortcuts = normalizeStartShortcuts(raw.startShortcuts);
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -89,6 +117,17 @@ export class SettingsStore {
     if (this.values.fontFamily === 'custom' && !this.values.customFont) {
       this.values.fontFamily = 'system';
     }
+
+    if (typeof this.values.wallpaper === 'string') {
+      const file = path.join(this.wallpapersDir, path.basename(this.values.wallpaper));
+      if (WALLPAPER_MIME[path.extname(file).toLowerCase()] && fs.existsSync(file)) {
+        this.values.wallpaper = path.basename(this.values.wallpaper);
+      } else {
+        this.values.wallpaper = null;
+      }
+    } else {
+      this.values.wallpaper = null;
+    }
   }
 
   get(): Settings {
@@ -101,7 +140,48 @@ export class SettingsStore {
       toolbarPosition: this.values.toolbarPosition,
       tabStripPosition: this.values.tabStripPosition,
       bookmarksDisplay: this.values.bookmarksDisplay,
+      wallpaper: this.values.wallpaper,
+      setupComplete: this.values.setupComplete,
+      googleServices: this.values.googleServices,
+      features: { ...this.values.features },
+      sessionRestoreAsk: this.values.sessionRestoreAsk,
+      startShortcuts: this.values.startShortcuts.map((shortcut) => ({ ...shortcut })),
     };
+  }
+
+  /** Absolute path of the active wallpaper, if any. */
+  wallpaperPath(): string | null {
+    const name = this.values.wallpaper;
+    if (!name) return null;
+    const file = path.join(this.wallpapersDir, name);
+    return fs.existsSync(file) ? file : null;
+  }
+
+  saveWallpaper(name: string, data: Uint8Array): Settings {
+    const ext = path.extname(name).toLowerCase();
+    if (!WALLPAPER_MIME[ext]) throw new Error(`Unsupported wallpaper type: ${ext || 'unknown'}`);
+
+    fs.mkdirSync(this.wallpapersDir, { recursive: true });
+    for (const existing of fs.readdirSync(this.wallpapersDir)) {
+      fs.rmSync(path.join(this.wallpapersDir, existing), { force: true });
+    }
+
+    const file = `wallpaper${ext}`;
+    fs.writeFileSync(path.join(this.wallpapersDir, file), Buffer.from(data));
+    this.values.wallpaper = file;
+    this.save();
+    return this.get();
+  }
+
+  removeWallpaper(): Settings {
+    this.values.wallpaper = null;
+    try {
+      fs.rmSync(this.wallpapersDir, { recursive: true, force: true });
+    } catch {
+      // Nothing to remove.
+    }
+    this.save();
+    return this.get();
   }
 
   update(patch: Partial<Settings>): Settings {
@@ -127,6 +207,22 @@ export class SettingsStore {
     }
     if (patch.bookmarksDisplay === 'panel' || patch.bookmarksDisplay === 'bar' || patch.bookmarksDisplay === 'both') {
       this.values.bookmarksDisplay = patch.bookmarksDisplay;
+    }
+    if (patch.features !== undefined && typeof patch.features === 'object') {
+      // Only valid booleans change a feature; an invalid value must not reset one.
+      const merged = { ...this.values.features };
+      for (const [name, value] of Object.entries(patch.features)) {
+        if (typeof value === 'boolean') merged[name as keyof typeof merged] = value;
+      }
+      this.values.features = normalizeFeatures(merged);
+    }
+    if (typeof patch.googleServices === 'boolean') this.values.googleServices = patch.googleServices;
+    if (typeof patch.setupComplete === 'boolean') this.values.setupComplete = patch.setupComplete;
+    if (typeof patch.sessionRestoreAsk === 'boolean') {
+      this.values.sessionRestoreAsk = patch.sessionRestoreAsk;
+    }
+    if (Array.isArray(patch.startShortcuts)) {
+      this.values.startShortcuts = normalizeStartShortcuts(patch.startShortcuts);
     }
     this.save();
     return this.get();

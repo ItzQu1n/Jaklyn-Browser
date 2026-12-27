@@ -115,6 +115,44 @@ body.tabs-left.toolbar-bottom.bookmarks-bar {
   white-space: nowrap;
 }
 
+.hidden {
+  display: none !important;
+}
+
+#tab-card {
+  position: fixed;
+  z-index: 50;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border: 1px solid #33363f;
+  border-radius: 8px;
+  background: var(--bg-raised, #26282f);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  font-size: 12px;
+}
+.tab-card-title {
+  margin-bottom: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab-card-url {
+  color: #9aa0b0;
+  word-break: break-all;
+}
+.audio-icon {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: #e8e9ee;
+  line-height: 1;
+  cursor: pointer;
+}
+
 #bookmarks-bar.hidden {
   display: none;
 }
@@ -143,6 +181,19 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+}
+
+/* ------- loading bar ------- */
+.loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  z-index: 100;
+  opacity: 0;
+  transition: opacity 0.3s;
 }
 
 /* ------- tab strip (36px) ------- */

@@ -1,7 +1,7 @@
 {
   "name": "jaklyn-browser",
   "productName": "Jaklyn Browser",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Jaklyn Browser - a minimal tabbed Electron browser",
   "main": "dist/main/main.js",
   "author": {
@@ -55,6 +55,6 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat#a913e983fb5fc2125b8229dada4eca27678debc6"
+    "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat#5c0eee6f5f93123cf7ae61c0bb662f259043ae53"
   }
 }

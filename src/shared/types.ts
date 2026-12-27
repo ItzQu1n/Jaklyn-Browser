@@ -64,6 +64,10 @@ export const MENU_PANEL_WIDTH = 300;
 export const EXTENSIONS_PANEL_HEIGHT = 460;
 export const EXTENSIONS_PANEL_WIDTH = 460;
 
+/** Size of the extension store panel. */
+export const STORE_PANEL_HEIGHT = 520;
+export const STORE_PANEL_WIDTH = 480;
+
 /** Size of an extension's popup panel. */
 export const EXTENSION_POPUP_HEIGHT = 620;
 export const EXTENSION_POPUP_WIDTH = 420;
@@ -82,8 +86,10 @@ export type PanelMode =
   | 'find'
   | 'menu'
   | 'extensions'
+  | 'store'
   | 'cleardata'
-  | 'extension-popup';
+  | 'extension-popup'
+  | 'setup';
 
 /** Result of a find-in-page request. */
 /** What to wipe when clearing browsing data. */
@@ -124,6 +130,125 @@ export function searchEngineById(id: string): SearchEngine {
   return SEARCH_ENGINES.find((engine) => engine.id === id) ?? DEFAULT_SEARCH_ENGINE;
 }
 
+/** Optional browser features the user can turn off. Core tabs are never optional. */
+export interface FeatureSettings {
+  tabGroups: boolean;
+  verticalTabs: boolean;
+  sessionRestore: boolean;
+  bookmarks: boolean;
+  downloads: boolean;
+  history: boolean;
+  extensions: boolean;
+  privateMode: boolean;
+  findBar: boolean;
+  zoomMemory: boolean;
+  /** Remember how far down each page you had scrolled. */
+  scrollMemory: boolean;
+  /** Ask before closing a window that has many tabs open. */
+  quitGuard: boolean;
+  /** Manual shortcut tiles on the start page. */
+  startShortcuts: boolean;
+  /** Local socket that lets AI tools (the OpenCode plugin) read and drive the browser. */
+  aiBridge: boolean;
+  /** Developer tools: view source, local files, device emulation, JSON viewer. */
+  devViewSource: boolean;
+  devLocalFiles: boolean;
+  devMobileEmulation: boolean;
+  devJsonViewer: boolean;
+}
+
+export type FeatureName = keyof FeatureSettings;
+
+/** Everything on: the browser behaves exactly as before until the user chooses. */
+export const DEFAULT_FEATURES: FeatureSettings = {
+  tabGroups: true,
+  verticalTabs: true,
+  sessionRestore: true,
+  bookmarks: true,
+  downloads: true,
+  history: true,
+  extensions: true,
+  privateMode: true,
+  findBar: true,
+  zoomMemory: true,
+  scrollMemory: true,
+  quitGuard: true,
+  startShortcuts: true,
+  // Opt-in: nothing listens unless the user turns the bridge on.
+  aiBridge: false,
+  devViewSource: true,
+  devLocalFiles: true,
+  devMobileEmulation: true,
+  devJsonViewer: true,
+};
+
+/** Merge a stored/partial feature object over the defaults, ignoring invalid values. */
+export function normalizeFeatures(patch: Partial<FeatureSettings> | undefined): FeatureSettings {
+  const result = { ...DEFAULT_FEATURES };
+  if (!patch || typeof patch !== 'object') return result;
+  for (const name of Object.keys(DEFAULT_FEATURES) as FeatureName[]) {
+    if (typeof patch[name] === 'boolean') result[name] = patch[name] as boolean;
+  }
+  return result;
+}
+
+export function featureEnabled(features: FeatureSettings, name: FeatureName): boolean {
+  return features?.[name] !== false;
+}
+
+/** A manual tile on the start page linking to a favorite site. */
+export interface StartShortcut {
+  name: string;
+  url: string;
+}
+
+const SHORTCUT_HOST_RE = /^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/;
+const SHORTCUT_LOCAL_RE = /^(localhost|(\d{1,3}\.){3}\d{1,3})(:\d+)?(\/|$)/i;
+
+/**
+ * Validate a stored or user-supplied shortcut list: at most 24 entries,
+ * trimmed non-empty names (40 chars max), http(s) URLs stored in normalized
+ * form (host-like input gains `https://`), duplicates dropped.
+ */
+export function normalizeStartShortcuts(raw: unknown): StartShortcut[] {
+  if (!Array.isArray(raw)) return [];
+
+  const result: StartShortcut[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (result.length >= 24) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const { name, url } = entry as { name?: unknown; url?: unknown };
+    if (typeof name !== 'string' || typeof url !== 'string') continue;
+
+    const label = name.trim().slice(0, 40);
+    if (!label) continue;
+
+    const text = url.trim();
+    if (!text || text.length > 8192) continue;
+
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(text);
+    } catch {
+      if (SHORTCUT_HOST_RE.test(text) || SHORTCUT_LOCAL_RE.test(text)) {
+        try {
+          parsed = new URL(`https://${text}`);
+        } catch {
+          parsed = null;
+        }
+      }
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol)) continue;
+
+    const href = parsed.href;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    result.push({ name: label, url: href });
+  }
+  return result;
+}
+
 /** User-configurable appearance settings, persisted between sessions. */
 export interface Settings {
   topBarColor: string;
@@ -139,6 +264,18 @@ export interface Settings {
   tabStripPosition: TabStripPosition;
   /** Where bookmarks are shown: the panel, the bar under the address bar, or both. */
   bookmarksDisplay: BookmarkDisplay;
+  /** File name of the new-tab wallpaper (image, gif or video) in userData/wallpapers, or null. */
+  wallpaper: string | null;
+  /** Whether the first-run setup has been finished or skipped. */
+  setupComplete: boolean;
+  /** Whether Google services (background networking, telemetry, …) are allowed. */
+  googleServices: boolean;
+  /** Optional browser features. */
+  features: FeatureSettings;
+  /** Ask before restoring the last session instead of restoring it automatically. */
+  sessionRestoreAsk: boolean;
+  /** Manual shortcut tiles shown on the start page. */
+  startShortcuts: StartShortcut[];
 }
 
 export interface CustomFont {
@@ -157,6 +294,10 @@ export interface TabState {
   canGoForward: boolean;
   pinned: boolean;
   groupId: string | null;
+  /** Whether the tab is currently playing audio. */
+  audible: boolean;
+  /** Whether the tab's audio is muted. */
+  muted: boolean;
 }
 
 /** A tab group shown as a colored pill in the tab strip. */
@@ -242,6 +383,9 @@ export interface JaklynApi {
   zoomOut(): Promise<void>;
   zoomReset(): Promise<void>;
   togglePin(id: number): Promise<void>;
+  setTabMuted(id: number, muted: boolean): Promise<void>;
+  /** Menu of recently closed tabs at the given screen position. */
+  showClosedTabsMenu(x: number, y: number): Promise<void>;
   openFind(): Promise<void>;
   findQuery(text: string, forward: boolean, findNext: boolean): Promise<void>;
   findStop(): Promise<void>;
@@ -277,8 +421,26 @@ export interface JaklynApi {
   getCustomFont(): Promise<CustomFont | null>;
   uploadFont(name: string, data: ArrayBuffer): Promise<Settings>;
   removeCustomFont(): Promise<Settings>;
+  uploadWallpaper(name: string, data: ArrayBuffer): Promise<Settings>;
+  removeWallpaper(): Promise<Settings>;
   toggleFullscreen(): Promise<void>;
   setOpenPanel(panel: PanelMode): Promise<void>;
+  /** Save the setup choices and relaunch the browser. */
+  finishSetup(patch: Partial<Settings>): Promise<void>;
+  /** Mark setup as done with the current defaults and close it. */
+  skipSetup(): Promise<void>;
+  /** Reopen the setup wizard from settings. */
+  openSetup(): Promise<void>;
+  /** Confirm, wipe all Jaklyn profile data, then relaunch. */
+  freshReset(): Promise<void>;
+  /** Open the active page's source in a new tab. */
+  viewSource(): Promise<void>;
+  /** Pick a local file and open it as a tab. */
+  openLocalFile(): Promise<void>;
+  /** Toggle mobile device emulation for the active tab. */
+  toggleMobileEmulation(): Promise<boolean>;
+  /** Pretty-print the active page if it is JSON. */
+  prettyPrintJson(): Promise<string>;
   openDownloadedFile(path: string): Promise<void>;
   showDownloadedFile(path: string): Promise<void>;
   pauseDownload(id: string): Promise<void>;

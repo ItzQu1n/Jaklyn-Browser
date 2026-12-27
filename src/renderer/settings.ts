@@ -44,12 +44,39 @@
     upload: $<HTMLInputElement>('font-upload'),
     fontName: $<HTMLSpanElement>('font-name'),
     removeFont: $<HTMLButtonElement>('remove-font'),
+    wallpaperUpload: $<HTMLInputElement>('wallpaper-upload'),
+    wallpaperName: $<HTMLSpanElement>('wallpaper-name'),
+    removeWallpaper: $<HTMLButtonElement>('remove-wallpaper'),
     searchEngine: $<HTMLSelectElement>('search-engine'),
     toolbarPosition: $<HTMLSelectElement>('toolbar-position'),
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
     bookmarkDisplay: $<HTMLSelectElement>('bookmark-display'),
     reset: $<HTMLButtonElement>('reset'),
+    freshReset: $<HTMLButtonElement>('fresh-reset'),
+    googleServices: $<HTMLInputElement>('google-services'),
+    runSetup: $<HTMLButtonElement>('run-setup'),
+    sessionRestoreMode: $<HTMLSelectElement>('session-restore-mode'),
   };
+
+  const FEATURE_INPUTS: Array<{ name: FeatureName; el: HTMLInputElement }> = [
+    { name: 'tabGroups', el: $<HTMLInputElement>('feature-tabGroups') },
+    { name: 'verticalTabs', el: $<HTMLInputElement>('feature-verticalTabs') },
+    { name: 'bookmarks', el: $<HTMLInputElement>('feature-bookmarks') },
+    { name: 'downloads', el: $<HTMLInputElement>('feature-downloads') },
+    { name: 'history', el: $<HTMLInputElement>('feature-history') },
+    { name: 'extensions', el: $<HTMLInputElement>('feature-extensions') },
+    { name: 'privateMode', el: $<HTMLInputElement>('feature-privateMode') },
+    { name: 'findBar', el: $<HTMLInputElement>('feature-findBar') },
+    { name: 'zoomMemory', el: $<HTMLInputElement>('feature-zoomMemory') },
+    { name: 'scrollMemory', el: $<HTMLInputElement>('feature-scrollMemory') },
+    { name: 'quitGuard', el: $<HTMLInputElement>('feature-quitGuard') },
+    { name: 'startShortcuts', el: $<HTMLInputElement>('feature-startShortcuts') },
+    { name: 'aiBridge', el: $<HTMLInputElement>('feature-aiBridge') },
+    { name: 'devViewSource', el: $<HTMLInputElement>('feature-devViewSource') },
+    { name: 'devLocalFiles', el: $<HTMLInputElement>('feature-devLocalFiles') },
+    { name: 'devMobileEmulation', el: $<HTMLInputElement>('feature-devMobileEmulation') },
+    { name: 'devJsonViewer', el: $<HTMLInputElement>('feature-devJsonViewer') },
+  ];
 
   function buildFontOptions(): void {
     els.font.replaceChildren();
@@ -84,9 +111,19 @@
     els.accent.value = settings.accentColor;
     els.fontName.textContent = settings.customFontName ?? 'No custom font uploaded';
     els.removeFont.disabled = !settings.customFontName;
+    els.wallpaperName.textContent = settings.wallpaper ?? 'No wallpaper';
+    els.removeWallpaper.disabled = !settings.wallpaper;
     els.toolbarPosition.value = settings.toolbarPosition;
     els.tabStripPosition.value = settings.tabStripPosition;
     els.bookmarkDisplay.value = settings.bookmarksDisplay;
+    els.googleServices.checked = settings.googleServices;
+    els.sessionRestoreMode.value = !settings.features.sessionRestore
+      ? 'off'
+      : settings.sessionRestoreAsk
+        ? 'ask'
+        : 'auto';
+    for (const { name, el } of FEATURE_INPUTS) el.checked = settings.features[name];
+    els.tabStripPosition.closest('.row')?.classList.toggle('hidden', !settings.features.verticalTabs);
     buildFontOptions();
     buildSearchEngineOptions();
     document.documentElement.style.setProperty('--accent', settings.accentColor);
@@ -142,7 +179,44 @@
     });
   });
 
+  els.wallpaperUpload.addEventListener('change', () => {
+    const file = els.wallpaperUpload.files?.[0];
+    if (!file) return;
+    void file.arrayBuffer().then((data) =>
+      api.uploadWallpaper(file.name, data).then((updated) => {
+        settings = updated;
+        els.wallpaperUpload.value = '';
+        render();
+      }),
+    );
+  });
+
+  els.removeWallpaper.addEventListener('click', () => {
+    void api.removeWallpaper().then((updated) => {
+      settings = updated;
+      render();
+    });
+  });
+
   els.reset.addEventListener('click', () => queueUpdate(DEFAULTS));
+
+  els.googleServices.addEventListener('change', () =>
+    queueUpdate({ googleServices: els.googleServices.checked }),
+  );
+  for (const { name, el } of FEATURE_INPUTS) {
+    el.addEventListener('change', () =>
+      queueUpdate({ features: { ...settings.features, [name]: el.checked } }),
+    );
+  }
+  els.runSetup.addEventListener('click', () => void api.openSetup());
+  els.freshReset.addEventListener('click', () => void api.freshReset());
+  els.sessionRestoreMode.addEventListener('change', () => {
+    const mode = els.sessionRestoreMode.value;
+    queueUpdate({
+      features: { ...settings.features, sessionRestore: mode !== 'off' },
+      sessionRestoreAsk: mode === 'ask',
+    });
+  });
 
   // Settings tabs
   const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn')];

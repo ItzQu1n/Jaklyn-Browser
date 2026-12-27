@@ -33,6 +33,26 @@ const defaultSettings = {
   toolbarPosition: 'top',
   tabStripPosition: 'top',
   bookmarksDisplay: 'panel',
+  setupComplete: true,
+  googleServices: true,
+  sessionRestoreAsk: false,
+  features: {
+    tabGroups: true,
+    verticalTabs: true,
+    sessionRestore: true,
+    bookmarks: true,
+    downloads: true,
+    history: true,
+    extensions: true,
+    privateMode: true,
+    findBar: true,
+    zoomMemory: true,
+    aiBridge: false,
+    devViewSource: true,
+    devLocalFiles: true,
+    devMobileEmulation: true,
+    devJsonViewer: true,
+  },
 };
 
 const completed = { id: '1', filename: 'done.zip', url: 'https://x/done.zip', savePath: '/dl/done.zip', totalBytes: 100, receivedBytes: 100, state: 'completed', paused: false };
@@ -108,6 +128,68 @@ async function chromeTest() {
   check('chrome: extension action opens popup', calls.some((c) => c[0] === 'openExtensionPopup' && c[1] === 'ext-1'));
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+
+  check('chrome: window title follows the active tab', doc.title === 'T');
+
+  const tabEl = doc.querySelector('.tab');
+  const card = doc.getElementById('tab-card');
+  tabEl.getBoundingClientRect = () => ({ left: 1000, top: 5, right: 1100, bottom: 40, width: 100, height: 35 });
+  doc.getElementById('toolbar').getBoundingClientRect = () => ({ left: 0, top: 36, right: 1280, bottom: 86, width: 1280, height: 50 });
+  Object.defineProperty(card, 'offsetWidth', { value: 200, configurable: true });
+  Object.defineProperty(card, 'offsetHeight', { value: 50, configurable: true });
+  doc.body.classList.remove('tabs-left');
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
+  check(
+    'chrome: hover card shows the full url',
+    !!card && !card.classList.contains('hidden') && card.textContent.includes('https://example.com'),
+  );
+  check(
+    'chrome: hover card sits under the tab and inside the window',
+    card.style.top === '46px' && card.style.left === '816px',
+    `${card.style.top} ${card.style.left}`,
+  );
+
+  // With the tab strip on the left the card must stay inside the strip,
+  // because the page view covers everything to its right.
+  doc.body.classList.add('tabs-left');
+  doc.getElementById('tabstrip').getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 768, width: 200, height: 768 });
+  tabEl.getBoundingClientRect = () => ({ left: 10, top: 5, right: 190, bottom: 40, width: 180, height: 35 });
+  tabEl.dispatchEvent(new window.MouseEvent('mouseenter'));
+  check(
+    'chrome: hover card stays inside a left strip',
+    card.style.left === '8px' && card.style.maxWidth === '184px',
+    `${card.style.left} ${card.style.maxWidth}`,
+  );
+  tabEl.dispatchEvent(new window.MouseEvent('mouseleave'));
+  check('chrome: hover card hides', card.classList.contains('hidden'));
+}
+
+async function audioIndicatorTest() {
+  const calls = [];
+  const { window, doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [{ id: 3, title: 'Music', url: 'https://music.example', favicon: null, loading: false, canGoBack: false, canGoForward: false, pinned: false, groupId: null, audible: true, muted: false }],
+          activeId: 3,
+          downloads: [],
+          bookmarks: [],
+        });
+      }
+      if (name === 'getSettings') return Promise.resolve(defaultSettings);
+      if (name === 'getExtensionActions') return Promise.resolve([]);
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  const icon = doc.querySelector('.audio-icon');
+  check('chrome: audible tab shows the audio icon', !!icon && !!icon.querySelector('svg'));
+  icon?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check(
+    'chrome: audio icon mutes the tab',
+    calls.some((c) => c[0] === 'setTabMuted' && c[1] === 3 && c[2] === true),
+  );
 }
 
 async function pinnedTabTest() {
@@ -252,6 +334,102 @@ async function menuPanelTest() {
   calls.length = 0;
   clickAction('settings');
   check('menu: settings switches panel', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'settings'));
+
+  calls.length = 0;
+  clickAction('view-source');
+  check('menu: view source', calls.some((c) => c[0] === 'viewSource'));
+}
+
+async function startPageWallpaperTest() {
+  const html = fs.readFileSync(path.join(root, 'dist/renderer/start.html'), 'utf8');
+  const imageDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?wallpaper=file%3A%2F%2F%2Ftmp%2Fwall.png&accent=%23ff0000&search=https%3A%2F%2Fduckduckgo.com%2F%3Fq%3D',
+  });
+  const imageBody = imageDom.window.document.body;
+  check('start page: image wallpaper applied', imageBody.style.backgroundImage.includes('/tmp/wall.png'), imageBody.style.backgroundImage);
+  check('start page: shade added', !!imageBody.querySelector('.wallpaper-shade'));
+
+  const videoDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?wallpaper=file%3A%2F%2F%2Ftmp%2Fwall.mp4',
+  });
+  const video = videoDom.window.document.querySelector('video.wallpaper');
+  check('start page: video wallpaper element', !!video && video.src.endsWith('/tmp/wall.mp4'), video ? video.src : 'none');
+  check('start page: video hidden until it has a frame', !!video && !video.classList.contains('ready'));
+  video.dispatchEvent(new videoDom.window.Event('loadeddata'));
+  check('start page: video shown once loaded', video.classList.contains('ready'));
+  video.dispatchEvent(new videoDom.window.Event('error'));
+  check(
+    'start page: broken video removed instead of painted',
+    !videoDom.window.document.querySelector('video.wallpaper'),
+  );
+  check(
+    'start page: dark background behind the wallpaper',
+    videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor === 'rgb(22, 23, 27)',
+    videoDom.window.getComputedStyle(videoDom.window.document.documentElement).backgroundColor,
+  );
+  imageDom.window.close();
+  videoDom.window.close();
+}
+
+async function storePanelTest() {
+  const installedInfo = {
+    id: 'ext-1', name: 'Always Dark', version: '1.0.0', enabled: true,
+    report: { manifestVersion: 3, name: 'Always Dark', version: '1.0.0', permissions: [], hostPermissions: [], capabilities: [] },
+  };
+  const entries = [
+    { id: 'always-dark', name: 'Always Dark', version: '1.1.0', description: 'Dark everywhere', source: 'native', license: 'MIT', categories: ['Appearance'], permissions: [], size: 586 },
+    { id: 'hide-shorts', name: 'Hide Shorts', version: '1.0.0', description: 'Hides shorts', source: 'native', license: 'MIT', categories: ['Media'], permissions: [], size: 600 },
+    { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', categories: ['Appearance'], homepage: 'https://x' },
+    { id: 'icon-ext', name: 'Icon Ext', version: '1.0.0', description: 'Has an icon', source: 'external', license: 'MIT', categories: ['Tools'], homepage: 'https://y', icon: 'data:image/png;base64,AAAA' },
+  ];
+  const { window, doc, calls } = makeDom('store.html', (calls) => ({
+    getExtensionRegistry: () => Promise.resolve(entries),
+    getExtensions: () => Promise.resolve([installedInfo]),
+    onExtensions: () => {},
+    installRegistryExtension: (id) => { calls.push(['installRegistryExtension', id]); return Promise.resolve(installedInfo); },
+    openRegistryExtension: (id) => { calls.push(['openRegistryExtension', id]); return Promise.resolve(); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
+  }));
+
+  await tick(120);
+  const cards = () => [...doc.querySelectorAll('.card')];
+  const cardFor = (name) => cards().find((c) => c.querySelector('.name').textContent === name);
+  const actionOf = (name) => cardFor(name).querySelector('.action');
+
+  check('store: entries rendered', cards().length === 4);
+  check(
+    'store: entry icon rendered',
+    cardFor('Icon Ext')?.querySelector('.icon img')?.src.startsWith('data:image/png') ?? false,
+  );
+  check('store: update offered for installed native', actionOf('Always Dark').textContent === 'Update');
+  check('store: install offered for new native', actionOf('Hide Shorts').textContent === 'Install');
+  check('store: open offered for external', actionOf('Dark Reader').textContent === 'Open');
+  check('store: categories rendered', [...doc.querySelectorAll('.chip')].map((c) => c.textContent).includes('Appearance'));
+
+  doc.getElementById('show-installed').click();
+  check('store: back to installed', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'extensions'));
+
+  const search = doc.getElementById('search');
+  search.value = 'shorts';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('store: search filters', cards().length === 1);
+  search.value = '';
+  search.dispatchEvent(new window.Event('input', { bubbles: true }));
+
+  [...doc.querySelectorAll('.chip')].find((c) => c.textContent === 'Appearance').click();
+  check('store: category filters', cards().length === 2);
+
+  actionOf('Always Dark').click();
+  check('store: update installs', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'always-dark'));
+
+  [...doc.querySelectorAll('.chip')].find((c) => c.textContent === 'All').click();
+  actionOf('Hide Shorts').click();
+  check('store: install installs', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'hide-shorts'));
+
+  actionOf('Dark Reader').click();
+  check('store: external opens', calls.some((c) => c[0] === 'openRegistryExtension' && c[1] === 'dark-reader'));
 }
 
 async function bookmarksBarTest() {
@@ -474,6 +652,7 @@ async function extensionsPanelTest() {
     pickExtensionFolder: () => { calls.push(['pickExtensionFolder']); return Promise.resolve(null); },
     getFilePath: (file) => '/fake/' + file.name,
     installExtension: (source) => { calls.push(['installExtension', source]); return Promise.resolve(info); },
+    setOpenPanel: (mode) => { calls.push(['setOpenPanel', mode]); return Promise.resolve(); },
     getExtensionRegistry: () => Promise.resolve([
       { id: 'always-dark', name: 'Always Dark', version: '1.0.0', description: 'Dark everywhere', source: 'native', license: 'MIT', package: 'packages/always-dark.zip', sha256: 'a'.repeat(64) },
       { id: 'dark-reader', name: 'Dark Reader', version: 'latest', description: 'Dark mode', source: 'external', license: 'MIT', homepage: 'https://example.com' },
@@ -486,7 +665,6 @@ async function extensionsPanelTest() {
 
   await tick();
   check('extensions: extension listed', doc.querySelectorAll('#list .extension').length === 1);
-  check('extensions: one scroll area holds both sections', doc.querySelectorAll('#scroll #list, #scroll #available').length === 2);
   check('extensions: name shown', doc.querySelector('#list .extension .name').textContent === 'Test Extension');
   check('extensions: compat summary', /1 supported/.test(doc.querySelector('#list .extension .summary').textContent));
 
@@ -503,22 +681,8 @@ async function extensionsPanelTest() {
   doc.getElementById('install-folder').click();
   check('extensions: load folder button', calls.some((c) => c[0] === 'pickExtensionFolder'));
 
-  const registryRows = () => [...doc.querySelectorAll('#available .extension')];
-  const registryRow = (name) => registryRows().find((row) => row.querySelector('.name').textContent === name);
-  check('extensions: registry listed', registryRows().length === 3);
-  check(
-    'extensions: installed external entry marked installed',
-    registryRow('Test Extension').querySelector('.action').textContent === 'Installed' &&
-      registryRow('Test Extension').querySelector('.action').disabled === true,
-  );
-  check('extensions: native tag', registryRow('Always Dark').querySelector('.tag').textContent === 'native');
-  check('extensions: external tag', registryRow('Dark Reader').querySelector('.tag').textContent === 'external');
-
-  registryRow('Always Dark').querySelector('.action').click();
-  check('extensions: registry install', calls.some((c) => c[0] === 'installRegistryExtension' && c[1] === 'always-dark'));
-
-  registryRow('Dark Reader').querySelector('.action').click();
-  check('extensions: external entry opens page', calls.some((c) => c[0] === 'openRegistryExtension' && c[1] === 'dark-reader'));
+  doc.getElementById('browse-store').click();
+  check('extensions: browse store button', calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'store'));
 
   const drop = new window.Event('drop', { bubbles: true, cancelable: true });
   const droppedFile = new window.File(['x'], 'ext.zip');
@@ -547,7 +711,18 @@ async function settingsPanelTest() {
       settings = { ...settings, fontFamily: 'system', customFontName: null };
       return Promise.resolve(settings);
     },
+    uploadWallpaper: (name, data) => {
+      calls.push(['uploadWallpaper', name, data.byteLength]);
+      settings = { ...settings, wallpaper: 'wallpaper.png' };
+      return Promise.resolve(settings);
+    },
+    removeWallpaper: () => {
+      calls.push(['removeWallpaper']);
+      settings = { ...settings, wallpaper: null };
+      return Promise.resolve(settings);
+    },
     setOpenPanel: () => Promise.resolve(),
+    openSetup: () => { calls.push(['openSetup']); return Promise.resolve(); },
   }));
 
   await tick();
@@ -614,6 +789,57 @@ async function settingsPanelTest() {
   doc.getElementById('remove-font').click();
   await tick();
   check('settings: remove font', calls.some((c) => c[0] === 'removeCustomFont'));
+
+  const wallpaperUpload = doc.getElementById('wallpaper-upload');
+  const wallpaperFile = new window.File([new Uint8Array([1, 2, 3])], 'wp.png');
+  if (!wallpaperFile.arrayBuffer) wallpaperFile.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer);
+  Object.defineProperty(wallpaperUpload, 'files', { value: [wallpaperFile], configurable: true });
+  wallpaperUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: wallpaper upload sent', calls.some((c) => c[0] === 'uploadWallpaper' && c[1] === 'wp.png' && c[2] === 3));
+  check('settings: wallpaper name shown', doc.getElementById('wallpaper-name').textContent === 'wallpaper.png');
+  check('settings: remove wallpaper enabled', !doc.getElementById('remove-wallpaper').disabled);
+
+  doc.getElementById('remove-wallpaper').click();
+  await tick();
+  check('settings: remove wallpaper', calls.some((c) => c[0] === 'removeWallpaper'));
+
+  const historyToggle = doc.getElementById('feature-history');
+  historyToggle.checked = false;
+  historyToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: feature toggle saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features && c[1].features.history === false && c[1].features.tabGroups === true),
+  );
+
+  doc.getElementById('run-setup').click();
+  check('settings: run setup again', calls.some((c) => c[0] === 'openSetup'));
+
+  const bridgeToggle = doc.getElementById('feature-aiBridge');
+  bridgeToggle.checked = true;
+  bridgeToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: AI bridge toggle saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features?.aiBridge === true),
+  );
+
+  const restoreMode = doc.getElementById('session-restore-mode');
+  restoreMode.value = 'ask';
+  restoreMode.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: session restore mode saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].sessionRestoreAsk === true && c[1].features?.sessionRestore === true),
+  );
+  restoreMode.value = 'off';
+  restoreMode.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check(
+    'settings: session restore off saved',
+    calls.some((c) => c[0] === 'updateSettings' && c[1].features?.sessionRestore === false),
+  );
 }
 
 function historyStoreTest() {
@@ -720,6 +946,32 @@ function settingsStoreTest() {
   store.update({ bookmarksDisplay: 'nope' });
   check('settings store: bookmarks display validated', store.get().bookmarksDisplay === 'both');
 
+  check(
+    'settings store: feature defaults',
+    store.get().features.history === true && store.get().googleServices === true && store.get().setupComplete === false,
+  );
+  store.update({ features: { history: false }, googleServices: false });
+  store.update({ features: { history: 'nope' } });
+  check(
+    'settings store: features merge and validate',
+    store.get().features.history === false && store.get().features.tabGroups === true,
+  );
+  store.update({ setupComplete: true });
+
+  store.update({
+    startShortcuts: [
+      { name: 'Example', url: 'example.com' },
+      { name: 'Bad', url: 'javascript:alert(1)' },
+    ],
+  });
+  check(
+    'settings store: shortcuts normalized',
+    store.get().startShortcuts.length === 1 && store.get().startShortcuts[0].url === 'https://example.com/',
+  );
+  const leaked = store.get().startShortcuts;
+  leaked.push({ name: 'Hack', url: 'https://hack.dev/' });
+  check('settings store: shortcuts returned as a copy', store.get().startShortcuts.length === 1);
+
   store.saveFont('MyFont.ttf', new Uint8Array([1, 2, 3]));
   check('settings store: uploaded font becomes active', store.get().fontFamily === 'custom' && store.get().customFontName === 'MyFont.ttf');
   check('settings store: font data URL served', store.getFont()?.dataUrl.startsWith('data:font/ttf;base64,'));
@@ -728,10 +980,60 @@ function settingsStoreTest() {
   check('settings store: persisted across restarts', reloaded.get().topBarColor === '#101820' && reloaded.getFont()?.name === 'MyFont.ttf');
   check('settings store: search engine persisted', reloaded.get().searchEngine === 'google');
   check('settings store: layout persisted', reloaded.get().toolbarPosition === 'bottom' && reloaded.get().tabStripPosition === 'left');
+  check(
+    'settings store: features and privacy persisted',
+    reloaded.get().features.history === false && reloaded.get().googleServices === false && reloaded.get().setupComplete === true,
+  );
+  check(
+    'settings store: shortcuts persisted',
+    reloaded.get().startShortcuts.length === 1 && reloaded.get().startShortcuts[0].name === 'Example',
+  );
+  reloaded.update({ startShortcuts: 'nope' });
+  check('settings store: invalid shortcut patch ignored', reloaded.get().startShortcuts.length === 1);
 
   reloaded.removeFont();
   check('settings store: font removed', new SettingsStore().get().customFontName === null);
+
+  reloaded.saveWallpaper('wall.png', new Uint8Array([9, 9]));
+  check('settings store: wallpaper saved', new SettingsStore().get().wallpaper === 'wallpaper.png');
+  check('settings store: wallpaper path', !!new SettingsStore().wallpaperPath());
+  assertWallpaperTypeRejected: {
+    let rejected = false;
+    try {
+      new SettingsStore().saveWallpaper('evil.exe', new Uint8Array([1]));
+    } catch {
+      rejected = true;
+    }
+    check('settings store: wallpaper type validated', rejected);
+  }
+  new SettingsStore().removeWallpaper();
+  check('settings store: wallpaper removed', new SettingsStore().get().wallpaper === null);
   fs.rmSync(userData, { recursive: true, force: true });
+
+  // An older settings.json without the new fields keeps the feature defaults.
+  const legacyDir = path.join(root, '.test-settings-legacy');
+  fs.rmSync(legacyDir, { recursive: true, force: true });
+  fs.mkdirSync(legacyDir, { recursive: true });
+  fs.writeFileSync(path.join(legacyDir, 'settings.json'), JSON.stringify({ topBarColor: '#123456' }));
+
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return { app: { getPath: () => legacyDir } };
+    return original.call(this, request, ...rest);
+  };
+  const settingsPath = require.resolve(path.join(root, 'dist/main/settings.js'));
+  delete require.cache[settingsPath];
+  const { SettingsStore: LegacyStore } = require(settingsPath);
+  Module._load = original;
+
+  const legacy = new LegacyStore();
+  check(
+    'settings store: old settings file keeps feature defaults',
+    legacy.get().topBarColor === '#123456' &&
+      legacy.get().features.history === true &&
+      legacy.get().googleServices === true &&
+      legacy.get().setupComplete === false,
+  );
+  fs.rmSync(legacyDir, { recursive: true, force: true });
 }
 
 function zoomStoreTest() {
@@ -755,6 +1057,12 @@ function zoomStoreTest() {
   check('zoom store: persisted', new ZoomStore().get('https://example.com/') === 5);
   new ZoomStore().set('https://example.com/', 0);
   check('zoom store: reset removes entry', new ZoomStore().get('https://example.com/') === 0);
+
+  const { nextZoomLevel } = require(path.join(root, 'dist/main/zoom.js'));
+  check('zoom: steps without persistence', nextZoomLevel(1, undefined, 1) === 2 && nextZoomLevel(2, undefined, -1) === 1);
+  check('zoom: uses the remembered level', nextZoomLevel(0, 3, 1) === 4);
+  check('zoom: reset goes to 100%', nextZoomLevel(3, 3, 0) === 0);
+  check('zoom: clamped', nextZoomLevel(5, 5, 1) === 5);
   fs.rmSync(userData, { recursive: true, force: true });
 }
 
@@ -788,20 +1096,113 @@ function preloadSafetyTest() {
   check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
 }
 
+async function featureUiTest() {
+  const calls = [];
+  const { window, doc } = makeDom('index.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getInitState') {
+        return Promise.resolve({
+          tabs: [{ id: 1, title: 'T', url: 'https://example.com', favicon: null, loading: false, canGoBack: false, canGoForward: false }],
+          activeId: 1,
+          downloads: [],
+          bookmarks: [],
+        });
+      }
+      if (name === 'getSettings') {
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, bookmarks: false, downloads: false } });
+      }
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  check('features: disabled bookmark button hidden', doc.getElementById('bookmark-btn').classList.contains('hidden'));
+
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }));
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true }));
+  check(
+    'features: disabled shortcuts do nothing',
+    !calls.some((c) => c[0] === 'setOpenPanel' && c[1] === 'downloads') &&
+      !calls.some((c) => c[0] === 'toggleBookmark'),
+  );
+}
+
+async function menuFeatureTest() {
+  const { doc } = makeDom('menu.html', () => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      if (name === 'getSettings') {
+        return Promise.resolve({ ...defaultSettings, features: { ...defaultSettings.features, history: false, devJsonViewer: false } });
+      }
+      return Promise.resolve();
+    },
+  }));
+  await tick();
+  check(
+    'features: disabled menu item hidden',
+    doc.querySelector('[data-action="history"]').classList.contains('hidden') &&
+      doc.querySelector('[data-action="pretty-json"]').classList.contains('hidden') &&
+      !doc.querySelector('[data-action="settings"]').classList.contains('hidden'),
+  );
+}
+
+async function setupTest() {
+  const { window, doc, calls } = makeDom('setup.html', (calls) => new Proxy({}, {
+    get: (_t, name) => (...args) => {
+      calls.push([String(name), ...args]);
+      if (name === 'getSettings') return Promise.resolve({ ...defaultSettings, setupComplete: false });
+      if (name === 'getSearchEngines') {
+        return Promise.resolve([{ id: 'duckduckgo', name: 'DuckDuckGo', searchUrl: 'https://duckduckgo.com/?q=' }]);
+      }
+      return Promise.resolve();
+    },
+  }));
+
+  await tick();
+  const click = (id) => doc.getElementById(id).dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const next = () => click('step-next');
+
+  next();
+  next();
+  next();
+  const historyToggle = doc.querySelector('[data-feature="history"]');
+  historyToggle.checked = false;
+  historyToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
+  next();
+
+  check(
+    'setup: summary lists the search engine',
+    doc.querySelector('[data-step="summary"]').classList.contains('active') &&
+      doc.getElementById('summary-list').textContent.includes('DuckDuckGo'),
+  );
+
+  click('finish');
+  const finishCall = calls.find((c) => c[0] === 'finishSetup');
+  check('setup: finish sends the choices', !!finishCall && finishCall[1].features.history === false);
+
+  click('skip');
+  check('setup: skip is sent', calls.some((c) => c[0] === 'skipSetup'));
+}
+
 (async () => {
   await chromeTest();
   await pinnedTabTest();
+  await audioIndicatorTest();
   await findPanelTest();
   await tabGroupsTest();
   await menuPanelTest();
   await extensionsPanelTest();
   await bookmarksBarTest();
+  await storePanelTest();
+  await startPageWallpaperTest();
   await clearDataPanelTest();
   await tabClosedToastTest();
   await downloadsPanelTest();
   await historyPanelTest();
   await bookmarksPanelTest();
   await settingsPanelTest();
+  await featureUiTest();
+  await menuFeatureTest();
+  await setupTest();
   historyStoreTest();
   bookmarksStoreTest();
   settingsStoreTest();

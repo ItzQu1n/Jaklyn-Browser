@@ -15,6 +15,10 @@
         height: 100%;
         margin: 0;
       }
+      html {
+        /* Shown before a video wallpaper paints its first frame. */
+        background: #16171b;
+      }
       body {
         display: flex;
         flex-direction: column;
@@ -55,6 +59,116 @@
         color: #8b90a0;
         font-size: 13px;
       }
+      #shortcuts {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        width: min(720px, 90vw);
+      }
+      #shortcuts.hidden,
+      #shortcut-form.hidden {
+        display: none;
+      }
+      #shortcut-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        justify-content: center;
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 84px;
+        color: inherit;
+        text-decoration: none;
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        cursor: pointer;
+      }
+      .tile-icon {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: #26282f;
+        overflow: hidden;
+      }
+      .tile-icon img {
+        position: absolute;
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
+      }
+      .tile-letter {
+        font-size: 22px;
+        font-weight: 700;
+        color: #fff;
+      }
+      .tile-label {
+        margin-top: 8px;
+        max-width: 84px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        color: #c9ccd6;
+      }
+      .tile:hover .tile-icon {
+        outline: 1px solid #4a4f61;
+      }
+      #shortcut-form {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      #shortcut-form input {
+        width: 180px;
+        padding: 9px 14px;
+        font-size: 14px;
+      }
+      #shortcut-form button {
+        padding: 9px 16px;
+        border: 1px solid #3a3e4a;
+        border-radius: 999px;
+        background: #202229;
+        color: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      #shortcut-form button.hidden {
+        display: none;
+      }
+      #shortcut-remove {
+        border-color: #6e3434;
+      }
+      .wallpaper {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: -2;
+        /* Never a white box: dark behind the video until it has a frame. */
+        background: #16171b;
+        opacity: 0;
+      }
+      .wallpaper.ready {
+        opacity: 1;
+      }
+      .wallpaper-shade {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 11, 16, 0.45);
+        z-index: -1;
+      }
     </style>
   </head>
   <body>
@@ -62,12 +176,246 @@
     <form id="search">
       <input id="q" autofocus placeholder="Search the web or enter an address" />
     </form>
+    <!-- Rotating tip in the new tab footer (D13) -->
+    <div id="tip-footer" style="margin-top: 20px; font-size: 12px; color: #8b90a0;">
+      <div id="tip-text"></div>
+    </div>
+
     <p>Ctrl+T new tab · Ctrl+W close tab · Ctrl+L address bar</p>
+    <div id="shortcuts" class="hidden">
+      <div id="shortcut-row"></div>
+      <form id="shortcut-form" class="hidden">
+        <input id="shortcut-name" maxlength="40" placeholder="Name" autocomplete="off" />
+        <input id="shortcut-url" placeholder="Address, e.g. youtube.com" autocomplete="off" />
+        <button type="submit">Save</button>
+        <button type="button" id="shortcut-remove" class="hidden">Remove</button>
+        <button type="button" id="shortcut-cancel">Cancel</button>
+      </form>
+    </div>
     <script>
       const params = new URLSearchParams(location.search);
       const accent = params.get('accent');
       if (accent) document.documentElement.style.setProperty('--accent', accent);
       const searchUrl = params.get('search') || 'https://duckduckgo.com/?q=';
+
+      // Wallpaper: image, gif or video behind the page content.
+      const wallpaper = params.get('wallpaper');
+      if (wallpaper) {
+        if (/\.(mp4|webm)$/i.test(wallpaper)) {
+          const video = document.createElement('video');
+          video.className = 'wallpaper';
+          video.src = wallpaper;
+          video.autoplay = true;
+          video.muted = true;
+          video.loop = true;
+          video.playsInline = true;
+          video.preload = 'auto';
+          video.addEventListener('loadeddata', () => video.classList.add('ready'));
+          video.addEventListener('error', () => video.remove());
+          video.addEventListener('canplay', () => {
+            try {
+              const played = video.play();
+              if (played && typeof played.catch === 'function') played.catch(() => {});
+            } catch {
+              // Autoplay refused: the first frame still shows.
+            }
+          });
+          document.body.prepend(video);
+        } else {
+          document.body.style.backgroundImage = `url("${wallpaper}")`;
+          document.body.style.backgroundSize = 'cover';
+          document.body.style.backgroundPosition = 'center';
+        }
+        const shade = document.createElement('div');
+        shade.className = 'wallpaper-shade';
+        document.body.prepend(shade);
+      }
+
+      // Manual shortcut tiles. The list arrives in the query (main process);
+      // saving goes through the start-page-only preload bridge, after which
+      // main reloads this page with the updated list.
+      const shortcutsParam = params.get('shortcuts');
+      let shortcuts = [];
+      try {
+        const parsedShortcuts = JSON.parse(shortcutsParam || '[]');
+        if (Array.isArray(parsedShortcuts)) {
+          shortcuts = parsedShortcuts.filter(
+            (s) => s && typeof s.name === 'string' && typeof s.url === 'string',
+          );
+        }
+      } catch {
+        shortcuts = [];
+      }
+
+      const shortcutsEl = document.getElementById('shortcuts');
+      const rowEl = document.getElementById('shortcut-row');
+      const formEl = document.getElementById('shortcut-form');
+      const nameEl = document.getElementById('shortcut-name');
+      const urlEl = document.getElementById('shortcut-url');
+      const removeBtn = document.getElementById('shortcut-remove');
+      let editingIndex = -1;
+
+      function tileIcon(url) {
+        let host = '';
+        try {
+          host = new URL(url).hostname;
+        } catch {
+          host = '';
+        }
+        const bare = host.replace(/^www\./, '');
+        const icon = document.createElement('span');
+        icon.className = 'tile-icon';
+
+        // Letter-tile fallback, shown only if every real icon source fails.
+        let hash = 0;
+        for (const ch of bare) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 32 32');
+        svg.setAttribute('width', '28');
+        svg.setAttribute('height', '28');
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '16');
+        circle.setAttribute('cy', '16');
+        circle.setAttribute('r', '14');
+        circle.setAttribute('fill', `hsl(${hash % 360} 45% 34%)`);
+        svg.append(circle);
+        const letter = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        letter.setAttribute('x', '16');
+        letter.setAttribute('y', '20');
+        letter.setAttribute('text-anchor', 'middle');
+        letter.setAttribute('fill', '#fff');
+        letter.setAttribute('font-size', '14');
+        letter.setAttribute('font-family', 'system-ui, sans-serif');
+        letter.textContent = (bare[0] || '?').toUpperCase();
+        svg.append(letter);
+        icon.append(svg);
+
+        if (!host) return icon;
+        const isLocalHost =
+          bare === 'localhost' || bare.endsWith('.local') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+        const sources = [];
+        if (params.get('googleIcons') === '1' && !isLocalHost) {
+          sources.push(
+            `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url)}&sz=128`,
+          );
+        }
+        sources.push(`https://${host}/favicon.ico`);
+        const img = document.createElement('img');
+        img.alt = '';
+        let sourceIndex = 0;
+        img.addEventListener('load', () => svg.remove());
+        img.addEventListener('error', () => {
+          sourceIndex += 1;
+          if (sourceIndex < sources.length) img.src = sources[sourceIndex];
+          else img.remove();
+        });
+        img.src = sources[0];
+        icon.append(img);
+        return icon;
+      }
+
+      function openForm(index) {
+        editingIndex = index;
+        nameEl.value = index >= 0 ? shortcuts[index].name : '';
+        urlEl.value = index >= 0 ? shortcuts[index].url : '';
+        removeBtn.classList.toggle('hidden', index < 0);
+        formEl.classList.remove('hidden');
+        nameEl.focus();
+      }
+
+      function closeForm() {
+        editingIndex = -1;
+        nameEl.value = '';
+        urlEl.value = '';
+        formEl.classList.add('hidden');
+      }
+
+      async function saveShortcuts() {
+        try {
+          if (window.jaklynShortcuts) await window.jaklynShortcuts.save(shortcuts);
+        } catch {
+          // Main process refused or is unavailable: keep the page as-is.
+        }
+        closeForm();
+      }
+
+      function renderShortcuts() {
+        rowEl.replaceChildren();
+        shortcuts.forEach((shortcut, index) => {
+          const tile = document.createElement('a');
+          tile.className = 'tile';
+          tile.href = shortcut.url;
+          tile.title = shortcut.name;
+          tile.append(tileIcon(shortcut.url));
+          const label = document.createElement('span');
+          label.className = 'tile-label';
+          label.textContent = shortcut.name;
+          tile.append(label);
+          tile.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            openForm(index);
+          });
+          rowEl.append(tile);
+        });
+
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'tile';
+        const addIcon = document.createElement('span');
+        addIcon.className = 'tile-icon';
+        addIcon.style.background = 'var(--accent, #7cc4ff)';
+        const plus = document.createElement('span');
+        plus.className = 'tile-letter';
+        plus.textContent = '+';
+        addIcon.append(plus);
+        add.append(addIcon);
+        const addLabel = document.createElement('span');
+        addLabel.className = 'tile-label';
+        addLabel.textContent = 'Add shortcut';
+        add.append(addLabel);
+        add.addEventListener('click', () => openForm(-1));
+        rowEl.append(add);
+      }
+
+      formEl.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = nameEl.value.trim();
+        const url = urlEl.value.trim();
+        if (!name || !url) return;
+        if (editingIndex >= 0) shortcuts[editingIndex] = { name, url };
+        else shortcuts.push({ name, url });
+        void saveShortcuts();
+      });
+      removeBtn.addEventListener('click', () => {
+        if (editingIndex >= 0) shortcuts.splice(editingIndex, 1);
+        void saveShortcuts();
+      });
+      document.getElementById('shortcut-cancel').addEventListener('click', closeForm);
+
+      if (shortcutsParam) {
+        shortcutsEl.classList.remove('hidden');
+        renderShortcuts();
+      }
+
+      // Rotating tip in the new tab footer (D13).
+      const tips = [
+        'Press Ctrl+T to open a new tab.',
+        'Press Ctrl+W to close the current tab.',
+        'Press Ctrl+L to focus the address bar.',
+        'Right-click a tab to close it.',
+        'Ctrl+Shift+T reopens the last closed tab.',
+        'Scroll to navigate between tabs.',
+        'Middle-click a link to open it in a new tab.',
+      ];
+      const tipFooter = document.getElementById('tip-footer');
+      const tipText = document.getElementById('tip-text');
+      let tipIndex = 0;
+      tipText.textContent = tips[0];
+      const tipTimer = setInterval(() => {
+        tipIndex = (tipIndex + 1) % tips.length;
+        tipText.textContent = tips[tipIndex];
+      }, 3000);
+      window.addEventListener('pagehide', () => clearInterval(tipTimer));
 
       // Warm up the connection so the first search does not pay for DNS/TLS.
       try {
