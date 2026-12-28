@@ -83,28 +83,30 @@ SHA512: $DEB_SHA512
 
 EOF
 
-# Compress Packages
+# Compress Packages (apt prefers xz, falls back to gz)
 gzip -c "$REPO_DIR/dists/stable/main/binary-amd64/Packages" > "$REPO_DIR/dists/stable/main/binary-amd64/Packages.gz"
+xz -c "$REPO_DIR/dists/stable/main/binary-amd64/Packages" > "$REPO_DIR/dists/stable/main/binary-amd64/Packages.xz"
 
 # ---------------------------------------------------------------------------
 # apt: generate Release file
 # ---------------------------------------------------------------------------
 echo "Generating Release file..."
 
-RELEASE_DATE=$(date -u '+%a, %d %b %Y %H:%M:%S UTC')
+RELEASE_DATE=$(date -u '+%a, %d %b %Y %H:%M:%S +0000')
 
-# Collect all files to hash: the deb, Packages, Packages.gz
-RELEASE_FILES=("$DEB_REL_PATH"
-               "dists/stable/main/binary-amd64/Packages"
-               "dists/stable/main/binary-amd64/Packages.gz")
+# Collect files to hash. Paths are relative to dists/stable/ (apt hashes
+# only the dists tree, never the pool).
+RELEASE_FILES=("main/binary-amd64/Packages"
+               "main/binary-amd64/Packages.gz"
+               "main/binary-amd64/Packages.xz")
 
-# Build hash sections grouped by type
+# Build hash sections grouped by type, one indented entry per file.
 MD5_SECTION=""
 SHA1_SECTION=""
 SHA256_SECTION=""
 SHA512_SECTION=""
 for rel in "${RELEASE_FILES[@]}"; do
-  FULL="$REPO_DIR/$rel"
+  FULL="$REPO_DIR/dists/stable/$rel"
   SIZE=$(stat -c%s "$FULL")
   MD5=$(md5sum "$FULL" | awk '{print $1}')
   SHA1=$(sha1sum "$FULL" | awk '{print $1}')
@@ -116,32 +118,32 @@ for rel in "${RELEASE_FILES[@]}"; do
   SHA512_SECTION+=" $SHA512 $SIZE $rel"$'\n'
 done
 
-cat > "$REPO_DIR/dists/stable/Release" <<EOF
-Origin: Jaklyn
-Label: Jaklyn Browser
-Suite: stable
-Version: 1.0
-Codename: stable
-Date: $RELEASE_DATE
-Architectures: amd64
-Components: main
-Description: Jaklyn Browser APT repository
-Acquire-By-Hash: yes
+{
+  printf 'Origin: Jaklyn\n'
+  printf 'Label: Jaklyn Browser\n'
+  printf 'Suite: stable\n'
+  printf 'Version: 1.0\n'
+  printf 'Codename: stable\n'
+  printf 'Date: %s\n' "$RELEASE_DATE"
+  printf 'Architectures: amd64\n'
+  printf 'Components: main\n'
+  printf 'Description: Jaklyn Browser APT repository\n'
+  printf 'MD5Sum:\n%s' "$MD5_SECTION"
+  printf 'SHA1:\n%s' "$SHA1_SECTION"
+  printf 'SHA256:\n%s' "$SHA256_SECTION"
+  printf 'SHA512:\n%s' "$SHA512_SECTION"
+} > "$REPO_DIR/dists/stable/Release"
 
-MD5Sum:${MD5_SECTION}
-SHA1:${SHA1_SECTION}
-SHA256:${SHA256_SECTION}
-SHA512:${SHA512_SECTION}
-
-EOF
-
-# Sign Release
+# Sign Release (armored detached signature + clearsigned InRelease).
 echo "Signing Release file..."
-gpg --batch --yes --default-key "$KEY_NAME" --detach-sign "$REPO_DIR/dists/stable/Release"
+rm -f "$REPO_DIR/dists/stable/Release.sig" "$REPO_DIR/dists/stable/Release.gpg" "$REPO_DIR/dists/stable/InRelease"
 gpg --batch --yes --default-key "$KEY_NAME" --detach-sign --armor "$REPO_DIR/dists/stable/Release"
-mv "$REPO_DIR/dists/stable/Release.asc" "$REPO_DIR/dists/stable/Release.gpg" 2>/dev/null || true
+mv "$REPO_DIR/dists/stable/Release.asc" "$REPO_DIR/dists/stable/Release.gpg"
 gpg --batch --yes --default-key "$KEY_NAME" --clearsign "$REPO_DIR/dists/stable/Release"
-mv "$REPO_DIR/dists/stable/Release.asc" "$REPO_DIR/dists/stable/InRelease" 2>/dev/null || true
+mv "$REPO_DIR/dists/stable/Release.asc" "$REPO_DIR/dists/stable/InRelease"
+
+# Publish the public key users need for their apt keyring.
+gpg --batch --yes --armor --export "$KEY_NAME" > "$REPO_DIR/jaklyn-browser.asc"
 
 # ---------------------------------------------------------------------------
 # dnf: copy rpm, generate repomd metadata
@@ -286,7 +288,8 @@ echo "apt:    $REPO_DIR/dists/stable/"
 echo "dnf:    $REPO_DIR/rpm/"
 echo "GPG key: $KEY_ID"
 echo ""
-echo "To publish: push repo/ to GitHub Pages (gh-pages branch)"
+echo "To publish: copy repo/* to the root of the gh-pages branch (see README)"
 echo "Users add with:"
-echo "  apt:  echo \"deb [signed-by=/path/to/Release.gpg] https://itzqun.github.io/Jaklyn-Browser/repo/ stable main\" | sudo tee /etc/apt/sources.list.d/jaklyn.list"
-echo "  dnf:  baseurl=https://itzqun.github.io/Jaklyn-Browser/repo/rpm/"
+echo "  apt:  curl -fsSL https://itzqu1n.github.io/Jaklyn-Browser/jaklyn-browser.asc | gpg --dearmor | sudo tee /etc/apt/keyrings/jaklyn-browser.gpg >/dev/null"
+echo "        echo \"deb [signed-by=/etc/apt/keyrings/jaklyn-browser.gpg] https://itzqu1n.github.io/Jaklyn-Browser/ stable main\" | sudo tee /etc/apt/sources.list.d/jaklyn-browser.list"
+echo "  dnf:  baseurl=https://itzqu1n.github.io/Jaklyn-Browser/rpm/ (gpgcheck=0 until individual rpms are signed)"

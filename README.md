@@ -28,12 +28,12 @@ Grab the latest build from the [Releases page](https://github.com/ItzQu1n/Jaklyn
 
 **apt (Debian/Ubuntu):**
 ```bash
-# Add the repo key
-sudo mkdir -p /etc/apt/keyrings
-wget -qO- https://itzqun.github.io/Jaklyn-Browser/repo/dists/stable/Release.gpg | sudo tee /etc/apt/keyrings/jaklyn-browser.asc > /dev/null
+# Add the repo signing key
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://itzqu1n.github.io/Jaklyn-Browser/jaklyn-browser.asc | gpg --dearmor | sudo tee /etc/apt/keyrings/jaklyn-browser.gpg > /dev/null
 
 # Add the repo
-echo "deb [signed-by=/etc/apt/keyrings/jaklyn-browser.asc] https://itzqun.github.io/Jaklyn-Browser/repo/ stable main" | sudo tee /etc/apt/sources.list.d/jaklyn-browser.list
+echo "deb [signed-by=/etc/apt/keyrings/jaklyn-browser.gpg] https://itzqu1n.github.io/Jaklyn-Browser/ stable main" | sudo tee /etc/apt/sources.list.d/jaklyn-browser.list
 
 # Install
 sudo apt update
@@ -42,14 +42,14 @@ sudo apt install jaklyn-browser
 
 **dnf/yum (Fedora/RHEL):**
 ```bash
-# Add the repo
+# Add the repo (rpms are not individually signed yet, hence gpgcheck=0)
 sudo tee /etc/yum.repos.d/jaklyn-browser.repo <<'EOF'
 [jaklyn-browser]
 name=Jaklyn Browser
-baseurl=https://itzqun.github.io/Jaklyn-Browser/repo/rpm/
+baseurl=https://itzqu1n.github.io/Jaklyn-Browser/rpm/
 enabled=1
-gpgcheck=1
-gpgkey=https://itzqun.github.io/Jaklyn-Browser/repo/dists/stable/Release.gpg
+gpgcheck=0
+repo_gpgcheck=0
 EOF
 
 # Install

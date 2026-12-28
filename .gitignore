@@ -16,6 +16,7 @@ release/*
 repo/dists/stable/Release
 repo/dists/stable/main/binary-amd64/Packages
 repo/dists/stable/main/binary-amd64/Packages.gz
+repo/dists/stable/main/binary-amd64/Packages.xz
 repo/rpm/repodata/repomd.xml
 repo/rpm/repodata/primary.xml
 repo/rpm/repodata/primary.xml.gz
