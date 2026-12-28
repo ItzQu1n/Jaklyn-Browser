@@ -1,0 +1,14 @@
+Package: jaklyn-browser
+Version: 0.6.0
+Section: net
+Priority: optional
+Architecture: amd64
+Maintainer: Jaklyn <dev@jaklyn.local>
+Description: Minimal tabbed web browser
+Filename: pool/main/j/jaklyn-browser/jaklyn-browser_0.6.0_amd64.deb
+Size: 74848406
+MD5sum: 166381d17e8da43b412bc9ef2f8b1370
+SHA1: 673d5fb2d178e1d2d8cbb8ccbb859f68c4704e97
+SHA256: adb3c9ecd60c87dc87e32c88e191649663824da4d5024e048102d42bcf2e4093
+SHA512: 88e843dc14a34f21dbfc3d0fc1e3e794436068cf19769407a12ff1567de6b979925b0f73ccda7e82b74c230140a99384341fd29047b9e14e362bdd4810d1fe87
+

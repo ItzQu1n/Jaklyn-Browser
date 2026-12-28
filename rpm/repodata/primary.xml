@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common"
+          xmlns:rpm="http://linux.duke.edu/metadata/rpm"
+          packages="1">
+  <package type="rpm">
+    <name>jaklyn-browser</name>
+    <arch>x86_64</arch>
+    <version epoch="0" ver="1" rel="1"/>
+    <checksum type="sha256">7600871704bc291d8632dfc4f729c0babb5a4d5a5c0ac96d1a3fe3df1c61df82</checksum>
+    <size package="81504033" installed="81504033"/>
+    <location href="rpm/jaklyn-browser-0.6.0-1.x86_64.rpm"/>
+    <rpm:format>
+      <rpm:version epoch="0" ver="1" rel="1"/>
+      <rpm:release>1</rpm:release>
+    </rpm:format>
+  </package>
+</metadata>

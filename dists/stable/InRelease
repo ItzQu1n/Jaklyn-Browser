@@ -6,38 +6,35 @@ Label: Jaklyn Browser
 Suite: stable
 Version: 1.0
 Codename: stable
-Date: Mon, 28 Dec 2026 02:14:35 UTC
+Date: Mon, 28 Dec 2026 02:51:52 +0000
 Architectures: amd64
 Components: main
 Description: Jaklyn Browser APT repository
-Acquire-By-Hash: yes
-
-MD5Sum: 166381d17e8da43b412bc9ef2f8b1370 74848406 pool/main/j/jaklyn-browser/jaklyn-browser_0.6.0_amd64.deb
- 02645d246a17be5707d3efaa247565fb 551 dists/stable/main/binary-amd64/Packages
- 10a08e95d5d5ca0c51c0a87d98932f58 400 dists/stable/main/binary-amd64/Packages.gz
-
-SHA1: 673d5fb2d178e1d2d8cbb8ccbb859f68c4704e97 74848406 pool/main/j/jaklyn-browser/jaklyn-browser_0.6.0_amd64.deb
- 08c3e7342e3d9fa53ddb574a08b01ccda893e5ad 551 dists/stable/main/binary-amd64/Packages
- 4ae38843a2c7ea6fa70b8efab0c5f327d963beea 400 dists/stable/main/binary-amd64/Packages.gz
-
-SHA256: adb3c9ecd60c87dc87e32c88e191649663824da4d5024e048102d42bcf2e4093 74848406 pool/main/j/jaklyn-browser/jaklyn-browser_0.6.0_amd64.deb
- 73707e43148c792222a7723efa1d7ebc159bacfecf9c2f531df0d1689ea7231a 551 dists/stable/main/binary-amd64/Packages
- e34dbc78e120b714ae6ee30fa8c64b9bf76b329831071352034d1d358b18eb35 400 dists/stable/main/binary-amd64/Packages.gz
-
-SHA512: 88e843dc14a34f21dbfc3d0fc1e3e794436068cf19769407a12ff1567de6b979925b0f73ccda7e82b74c230140a99384341fd29047b9e14e362bdd4810d1fe87 74848406 pool/main/j/jaklyn-browser/jaklyn-browser_0.6.0_amd64.deb
- 60762ee02597578a19d2c53ad10489bbe124862ddf84204f674af63fc222636832f47594ef9a283ac3b397f5f69e162d0f30d62f325b90d746299f731ce81c4a 551 dists/stable/main/binary-amd64/Packages
- 4cc6c84cc93d76c6b3d91d7d9185dd12b91a2aa6ed8596f148f3b8f83b9ebc664531a64ee26d571d05c5ef429700c7b7eae5ffb4970a684d72bed8ba09a51c53 400 dists/stable/main/binary-amd64/Packages.gz
-
-
+MD5Sum:
+ 02645d246a17be5707d3efaa247565fb 551 main/binary-amd64/Packages
+ 02151975ee14ac122900c6fd09d72e7f 400 main/binary-amd64/Packages.gz
+ 5674c17355b3edd0c6dec9f6fdfbfe4a 472 main/binary-amd64/Packages.xz
+SHA1:
+ 08c3e7342e3d9fa53ddb574a08b01ccda893e5ad 551 main/binary-amd64/Packages
+ 21dfd146d4b9f330e039df01a445d7e33c95c291 400 main/binary-amd64/Packages.gz
+ e756eb658cb31fa72a726598127439f94c167f87 472 main/binary-amd64/Packages.xz
+SHA256:
+ 73707e43148c792222a7723efa1d7ebc159bacfecf9c2f531df0d1689ea7231a 551 main/binary-amd64/Packages
+ 3976c28865cd06a0515637aefaa6eda2878786f4a803acf86f4bbd4c11842a21 400 main/binary-amd64/Packages.gz
+ bfacd75cdc86b0ce5bda9ae2566be9cc648c6f8790518d6be50c701ccd062058 472 main/binary-amd64/Packages.xz
+SHA512:
+ 60762ee02597578a19d2c53ad10489bbe124862ddf84204f674af63fc222636832f47594ef9a283ac3b397f5f69e162d0f30d62f325b90d746299f731ce81c4a 551 main/binary-amd64/Packages
+ b9c4c80e48b394387df307b9a57da32b35f81525b2fd552746db40d3bdd349e06c4fa54cdfded5115f75fb6d3b36f85b2840234ab40853088eea22a8c0062706 400 main/binary-amd64/Packages.gz
+ 75db23c5205a17897dde4c01171d1881fc1613f23ccb670bc2ff885cb1dc730c461f7203375f1c905918f140b36a376ec79dd049ba12a1e603dea82ec80dfe52 472 main/binary-amd64/Packages.xz
 
 -----BEGIN PGP SIGNATURE-----
 
-iQFFBAEBCgAvFiEEscHyKPf2mIrSK6b0RwZk3wQIWD8FAmsxxgsRHGRldkBqYWts
-eW4ubG9jYWwACgkQRwZk3wQIWD8/ewgAgq77PxuriGDUhEaeUpo3as0+207MeGMR
-+8gScl3a+3PcbZlHotSJvyyv9HrZdaqt3e3NXKGJshjuLB38EZhiahCAQ3TvG7+B
-7jWodLKH10EuAKKS3ctXCs3s0/7aTtDcuACGcfx+9H8nRB+I5tKD9r8e+nwIINCL
-LAmGnxjTEZjGzJUK0FebuIrCmXHy/ZgkWK+oXNMW6N55sEIjww8p1D0DwVC936+v
-/S3dHYtScHy/cfAvTxWQOEY8eow1NOP6vyiQwcPEMUT8Mov66+SBD1un5nI4uyDT
-B9Va0gWl/r5izYwTqAObkFeNjo8AG+9/0TwTI1BYKtU5EREViLVhBQ==
-=kW7N
+iQFFBAEBCgAvFiEEscHyKPf2mIrSK6b0RwZk3wQIWD8FAmsxzsgRHGRldkBqYWts
+eW4ubG9jYWwACgkQRwZk3wQIWD9lJwf9FVI0qN8mhxyj4k9M2E3hcBbVgOborqDI
+SOIFJNiB7IheoI1rt/uIxSQF6WBtkYju/547M2iMVax+r8dch7NAaVmw5jWz4Duo
+gNzoYlKmV9M0q0Tgob8Mc7IE3hTXO77J6kLHAo+yfLEgYl9NkDRDvAGnJb7pkaxn
+l85G+xAsDhnjuLqab9ZAqtpz0FRUZAqhkXrdmI0ANbgYxGIrUlbXh7LQ4Cnka6fM
+nP8CSWKs/IBx5wxAA9n4GHiV0g7D2QNHEDE0xjPb+GOjMZD3bTZKdvYNyOU+mAp6
+OPBrke18lvl0fa6Bu408VSY/KpHwasr5RmSn20lb18ggKvPtGOL6EA==
+=3lWr
 -----END PGP SIGNATURE-----

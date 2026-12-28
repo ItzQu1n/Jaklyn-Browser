@@ -1,0 +1,25 @@
+Origin: Jaklyn
+Label: Jaklyn Browser
+Suite: stable
+Version: 1.0
+Codename: stable
+Date: Mon, 28 Dec 2026 02:51:52 +0000
+Architectures: amd64
+Components: main
+Description: Jaklyn Browser APT repository
+MD5Sum:
+ 02645d246a17be5707d3efaa247565fb 551 main/binary-amd64/Packages
+ 02151975ee14ac122900c6fd09d72e7f 400 main/binary-amd64/Packages.gz
+ 5674c17355b3edd0c6dec9f6fdfbfe4a 472 main/binary-amd64/Packages.xz
+SHA1:
+ 08c3e7342e3d9fa53ddb574a08b01ccda893e5ad 551 main/binary-amd64/Packages
+ 21dfd146d4b9f330e039df01a445d7e33c95c291 400 main/binary-amd64/Packages.gz
+ e756eb658cb31fa72a726598127439f94c167f87 472 main/binary-amd64/Packages.xz
+SHA256:
+ 73707e43148c792222a7723efa1d7ebc159bacfecf9c2f531df0d1689ea7231a 551 main/binary-amd64/Packages
+ 3976c28865cd06a0515637aefaa6eda2878786f4a803acf86f4bbd4c11842a21 400 main/binary-amd64/Packages.gz
+ bfacd75cdc86b0ce5bda9ae2566be9cc648c6f8790518d6be50c701ccd062058 472 main/binary-amd64/Packages.xz
+SHA512:
+ 60762ee02597578a19d2c53ad10489bbe124862ddf84204f674af63fc222636832f47594ef9a283ac3b397f5f69e162d0f30d62f325b90d746299f731ce81c4a 551 main/binary-amd64/Packages
+ b9c4c80e48b394387df307b9a57da32b35f81525b2fd552746db40d3bdd349e06c4fa54cdfded5115f75fb6d3b36f85b2840234ab40853088eea22a8c0062706 400 main/binary-amd64/Packages.gz
+ 75db23c5205a17897dde4c01171d1881fc1613f23ccb670bc2ff885cb1dc730c461f7203375f1c905918f140b36a376ec79dd049ba12a1e603dea82ec80dfe52 472 main/binary-amd64/Packages.xz
