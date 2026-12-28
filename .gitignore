@@ -12,10 +12,8 @@ release/*
 !release/*.tar.xz
 
 # Generated repo metadata (published to GitHub Pages separately)
+# Release.gpg and InRelease are tracked for apt verification
 repo/dists/stable/Release
-repo/dists/stable/Release.gpg
-repo/dists/stable/Release.sig
-repo/dists/stable/InRelease
 repo/dists/stable/main/binary-amd64/Packages
 repo/dists/stable/main/binary-amd64/Packages.gz
 repo/rpm/repodata/repomd.xml
