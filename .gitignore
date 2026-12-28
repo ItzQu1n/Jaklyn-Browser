@@ -6,5 +6,31 @@ dist/
 release/*
 !release/*.AppImage
 !release/*.exe
+!release/*.deb
+!release/*.rpm
+!release/*.pkg.tar.zst
+!release/*.tar.xz
+
+# Generated repo metadata (published to GitHub Pages separately)
+# Release.gpg and InRelease are tracked for apt verification
+repo/dists/stable/Release
+repo/dists/stable/main/binary-amd64/Packages
+repo/dists/stable/main/binary-amd64/Packages.gz
+repo/rpm/repodata/repomd.xml
+repo/rpm/repodata/primary.xml
+repo/rpm/repodata/primary.xml.gz
+repo/rpm/repodata/filelists.xml
+repo/rpm/repodata/filelists.xml.gz
+repo/rpm/repodata/other.xml
+repo/rpm/repodata/other.xml.gz
+
+# GPG keys for repo signing (not published)
+repo/.gnupg/
+**/.config/jaklyn-repo-gpg/
+
+# makepkg build artifacts (not published)
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.deb
 
 .superpowers/

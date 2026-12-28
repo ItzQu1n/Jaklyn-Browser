@@ -1,0 +1,27 @@
+# Maintainer: Jaklyn <dev@jaklyn.local>
+pkgname=jaklyn-browser
+pkgver=0.6.0
+pkgrel=1
+pkgdesc="Minimal tabbed web browser built on Electron"
+arch=('x86_64')
+url="https://github.com/ItzQu1n/Jaklyn-Browser"
+license=('MIT')
+depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'libsecret')
+optdepends=('ffmpeg: proprietary media codecs')
+source=("jaklyn-browser_${pkgver}_amd64.deb")
+sha256sums=('adb3c9ecd60c87dc87e32c88e191649663824da4d5024e048102d42bcf2e4093')
+
+package() {
+  cd "$srcdir"
+
+  # Extract the deb
+  ar x "${pkgname}_${pkgver}_amd64.deb"
+  tar -xJf data.tar.xz -C "$pkgdir"
+
+  # Fix the symlink for the binary (deb puts it in /opt/Jaklyn Browser/)
+  mkdir -p "$pkgdir/usr/bin"
+  ln -s "/opt/Jaklyn Browser/jaklyn-browser" "$pkgdir/usr/bin/jaklyn-browser"
+
+  # Remove the debian changelog from doc (not needed for Arch)
+  rm -rf "$pkgdir/usr/share/doc"
+}
