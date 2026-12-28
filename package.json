@@ -13,7 +13,7 @@
     "build": "tsc && node scripts/copy-assets.js",
     "start": "npm run build && electron .",
     "dev": "tsc --watch",
-    "dist": "npm run build && electron-builder --linux AppImage",
+    "dist": "npm run build && electron-builder --linux",
     "dist:win": "npm run build && electron-builder --win portable -c.win.signAndEditExecutable=false",
     "dist:win:setup": "npm run build && electron-builder --win nsis -c.win.signAndEditExecutable=false",
     "test": "npm run build && node tests/renderer-test.js && node --test tests/main-test.js",
@@ -42,12 +42,16 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb",
+        "rpm"
       ],
       "category": "Network",
       "icon": "build/icon.png",
       "synopsis": "Minimal tabbed web browser",
-      "description": "Jaklyn Browser is a small tabbed desktop web browser built with Electron."
+      "description": "Jaklyn Browser is a small tabbed desktop web browser built with Electron.",
+      "maintainer": "Jaklyn <dev@jaklyn.local>",
+      "vendor": "Jaklyn"
     },
     "appImage": {
       "artifactName": "Jaklyn-Browser-${version}-${arch}.AppImage"
@@ -56,5 +60,8 @@
   "dependencies": {
     "adm-zip": "^0.6.1",
     "jaklyn-ext-compat": "github:ItzQu1n/jaklyn-ext-compat#5c0eee6f5f93123cf7ae61c0bb662f259043ae53"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
   }
 }

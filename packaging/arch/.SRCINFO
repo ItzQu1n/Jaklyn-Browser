@@ -1,0 +1,20 @@
+pkgbase = jaklyn-browser
+	pkgdesc = Minimal tabbed web browser built on Electron
+	pkgver = 0.6.0
+	pkgrel = 1
+	url = https://github.com/ItzQu1n/Jaklyn-Browser
+	arch = x86_64
+	license = MIT
+	depends = gtk3
+	depends = libnotify
+	depends = nss
+	depends = libxss
+	depends = libxtst
+	depends = xdg-utils
+	depends = at-spi2-core
+	depends = libsecret
+	optdepends = ffmpeg: proprietary media codecs
+	source = jaklyn-browser_0.6.0_amd64.deb
+	sha256sums = adb3c9ecd60c87dc87e32c88e191649663824da4d5024e048102d42bcf2e4093
+
+pkgname = jaklyn-browser

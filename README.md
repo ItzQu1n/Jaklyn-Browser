@@ -17,8 +17,58 @@ Grab the latest build from the [Releases page](https://github.com/ItzQu1n/Jaklyn
 | Platform | File | Notes |
 | --- | --- | --- |
 | Linux | `Jaklyn-Browser-<version>-x86_64.AppImage` | Portable. Needs FUSE, or run with `--appimage-extract-and-run`. |
+| Linux | `jaklyn-browser_<version>_amd64.deb` | Debian/Ubuntu package. Install with `dpkg -i` or add the apt repo (below). |
+| Linux | `jaklyn-browser-<version>-1.x86_64.rpm` | Fedora/RHEL package. Install with `rpm -i` or add the dnf repo (below). |
+| Linux | `jaklyn-browser-<version>-1-x86_64.pkg.tar.zst` | Arch package. Install with `pacman -U`. |
+| Linux | `jaklyn-browser-<version>-linux-x64.tar.xz` | Portable tarball. Extract and run `./jaklyn-browser`. |
 | Windows | `Jaklyn Browser Setup <version>.exe` | One-click installer with Start Menu shortcut and uninstaller. |
 | Windows | `Jaklyn Browser <version>.exe` | Portable, no install needed. |
+
+### Package repositories
+
+**apt (Debian/Ubuntu):**
+```bash
+# Add the repo key
+sudo mkdir -p /etc/apt/keyrings
+wget -qO- https://itzqun.github.io/Jaklyn-Browser/repo/dists/stable/Release.gpg | sudo tee /etc/apt/keyrings/jaklyn-browser.asc > /dev/null
+
+# Add the repo
+echo "deb [signed-by=/etc/apt/keyrings/jaklyn-browser.asc] https://itzqun.github.io/Jaklyn-Browser/repo/ stable main" | sudo tee /etc/apt/sources.list.d/jaklyn-browser.list
+
+# Install
+sudo apt update
+sudo apt install jaklyn-browser
+```
+
+**dnf/yum (Fedora/RHEL):**
+```bash
+# Add the repo
+sudo tee /etc/yum.repos.d/jaklyn-browser.repo <<'EOF'
+[jaklyn-browser]
+name=Jaklyn Browser
+baseurl=https://itzqun.github.io/Jaklyn-Browser/repo/rpm/
+enabled=1
+gpgcheck=1
+gpgkey=https://itzqun.github.io/Jaklyn-Browser/repo/dists/stable/Release.gpg
+EOF
+
+# Install
+sudo dnf install jaklyn-browser
+```
+
+**pacman (Arch/Mugen):**
+```bash
+# Install from the tarball directly
+curl -LO https://github.com/ItzQu1n/Jaklyn-Browser/releases/download/v<version>/jaklyn-browser-<version>-1-x86_64.pkg.tar.zst
+sudo pacman -U jaklyn-browser-<version>-1-x86_64.pkg.tar.zst
+```
+
+Or download and run the tarball without installing:
+```bash
+curl -LO https://github.com/ItzQu1n/Jaklyn-Browser/releases/download/v<version>/jaklyn-browser-<version>-linux-x64.tar.xz
+tar -xJf jaklyn-browser-<version>-linux-x64.tar.xz
+./jaklyn-browser
+```
 
 The Windows builds are unsigned, so SmartScreen will warn on first launch:
 click **More info** → **Run anyway**.
