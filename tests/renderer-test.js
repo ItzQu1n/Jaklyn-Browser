@@ -128,6 +128,8 @@ async function chromeTest() {
   check('chrome: extension action opens popup', calls.some((c) => c[0] === 'openExtensionPopup' && c[1] === 'ext-1'));
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+  // chromeTest uses defaultSettings (no startPageTheme field) → defaults clean.
+  check('chrome: clean theme class applied by default', doc.body.classList.contains('theme-clean'));
 
   check('chrome: window title follows the active tab', doc.title === 'T');
 
