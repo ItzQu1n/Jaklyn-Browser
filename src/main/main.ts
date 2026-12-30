@@ -730,6 +730,8 @@ function currentSettings(): Settings {
       features: DEFAULT_FEATURES,
       sessionRestoreAsk: false,
       startShortcuts: [],
+      startPageTheme: 'clean',
+      customCssName: null,
     }
   );
 }

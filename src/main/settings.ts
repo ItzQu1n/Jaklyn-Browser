@@ -28,6 +28,8 @@ const DEFAULTS: Settings = {
   features: DEFAULT_FEATURES,
   sessionRestoreAsk: false,
   startShortcuts: [],
+  startPageTheme: 'clean',
+  customCssName: null,
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -57,6 +59,11 @@ const WALLPAPER_MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
 };
+
+/** The one constant file name for uploaded start-page CSS. */
+const CUSTOM_CSS_FILE = 'start-page.css';
+
+const START_PAGE_THEMES = ['clean', 'classic', 'minimal'] as const;
 
 /** Persists appearance settings (and the uploaded font) in the userData directory. */
 export class SettingsStore {
@@ -99,6 +106,12 @@ export class SettingsStore {
         if (typeof raw.setupComplete === 'boolean') this.values.setupComplete = raw.setupComplete;
         if (typeof raw.sessionRestoreAsk === 'boolean') this.values.sessionRestoreAsk = raw.sessionRestoreAsk;
         this.values.startShortcuts = normalizeStartShortcuts(raw.startShortcuts);
+        if ((START_PAGE_THEMES as readonly string[]).includes(raw.startPageTheme as string)) {
+          this.values.startPageTheme = raw.startPageTheme as Settings['startPageTheme'];
+        }
+        if (typeof raw.customCssName === 'string' && fs.existsSync(path.join(app.getPath('userData'), CUSTOM_CSS_FILE))) {
+          this.values.customCssName = path.basename(raw.customCssName);
+        }
 
         const font = raw.customFont as StoredFont | null | undefined;
         if (
@@ -146,6 +159,8 @@ export class SettingsStore {
       features: { ...this.values.features },
       sessionRestoreAsk: this.values.sessionRestoreAsk,
       startShortcuts: this.values.startShortcuts.map((shortcut) => ({ ...shortcut })),
+      startPageTheme: this.values.startPageTheme,
+      customCssName: this.values.customCssName,
     };
   }
 
@@ -177,6 +192,38 @@ export class SettingsStore {
     this.values.wallpaper = null;
     try {
       fs.rmSync(this.wallpapersDir, { recursive: true, force: true });
+    } catch {
+      // Nothing to remove.
+    }
+    this.save();
+    return this.get();
+  }
+
+  /** Absolute path of the uploaded custom start-page CSS, if any. */
+  cssPath(): string | null {
+    if (!this.values.customCssName) return null;
+    const file = path.join(app.getPath('userData'), CUSTOM_CSS_FILE);
+    return fs.existsSync(file) ? file : null;
+  }
+
+  /** Store uploaded start-page CSS (overwrites the single constant file). */
+  saveCss(name: string, data: Uint8Array): Settings {
+    if (typeof name !== 'string') throw new Error(`Unsupported start page CSS type: unknown`);
+    const ext = path.extname(name).toLowerCase();
+    if (ext !== '.css') throw new Error(`Unsupported start page CSS type: ${ext || 'unknown'}`);
+
+    const file = path.join(app.getPath('userData'), CUSTOM_CSS_FILE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(data));
+    this.values.customCssName = path.basename(name);
+    this.save();
+    return this.get();
+  }
+
+  removeCss(): Settings {
+    this.values.customCssName = null;
+    try {
+      fs.rmSync(path.join(app.getPath('userData'), CUSTOM_CSS_FILE), { force: true });
     } catch {
       // Nothing to remove.
     }
@@ -223,6 +270,9 @@ export class SettingsStore {
     }
     if (Array.isArray(patch.startShortcuts)) {
       this.values.startShortcuts = normalizeStartShortcuts(patch.startShortcuts);
+    }
+    if (typeof patch.startPageTheme === 'string' && (START_PAGE_THEMES as readonly string[]).includes(patch.startPageTheme)) {
+      this.values.startPageTheme = patch.startPageTheme as Settings['startPageTheme'];
     }
     this.save();
     return this.get();

@@ -13,6 +13,7 @@ export const FRESH_RESET_PATHS = [
   'extensions',
   'fonts',
   'wallpapers',
+  'start-page.css',
 ] as const;
 
 /** Remove every Jaklyn-owned data file/folder inside `userData`. */

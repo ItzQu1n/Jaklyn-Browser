@@ -1008,6 +1008,30 @@ function settingsStoreTest() {
   }
   new SettingsStore().removeWallpaper();
   check('settings store: wallpaper removed', new SettingsStore().get().wallpaper === null);
+
+  check('settings store: start page theme defaults to clean', new SettingsStore().get().startPageTheme === 'clean');
+  check('settings store: customCssName defaults null', new SettingsStore().get().customCssName === null);
+  const themeStore = new SettingsStore();
+  themeStore.update({ startPageTheme: 'minimal' });
+  check('settings store: valid theme patch kept', themeStore.get().startPageTheme === 'minimal');
+  themeStore.update({ startPageTheme: 'neon' });
+  check('settings store: invalid theme patch ignored', themeStore.get().startPageTheme === 'minimal');
+  themeStore.saveCss('My Theme.CSS', new TextEncoder().encode('#jaklyn-search{color:red}'));
+  check('settings store: css saved with basename display name', themeStore.get().customCssName === 'My Theme.CSS');
+  check('settings store: cssPath resolves existing file', !!themeStore.cssPath() && themeStore.cssPath().endsWith('start-page.css'));
+  check('settings store: css content written', fs.readFileSync(themeStore.cssPath(), 'utf8').includes('#jaklyn-search'));
+  assertCssTypeRejected: {
+    let rejected = false;
+    try {
+      themeStore.saveCss('evil.txt', new Uint8Array([1]));
+    } catch {
+      rejected = true;
+    }
+    check('settings store: css type validated', rejected);
+  }
+  check('settings store: css persisted across restarts', new SettingsStore().get().customCssName === 'My Theme.CSS');
+  themeStore.removeCss();
+  check('settings store: removeCss clears name and file', themeStore.get().customCssName === null && themeStore.cssPath() === null);
   fs.rmSync(userData, { recursive: true, force: true });
 
   // An older settings.json without the new fields keeps the feature defaults.
@@ -1033,6 +1057,7 @@ function settingsStoreTest() {
       legacy.get().googleServices === true &&
       legacy.get().setupComplete === false,
   );
+  check('settings store: old settings file defaults theme to clean', legacy.get().startPageTheme === 'clean');
   fs.rmSync(legacyDir, { recursive: true, force: true });
 }
 

@@ -20,6 +20,7 @@ type CustomFont = import('../shared/types').CustomFont;
 type SearchEngine = import('../shared/types').SearchEngine;
 type ToolbarPosition = import('../shared/types').ToolbarPosition;
 type TabStripPosition = import('../shared/types').TabStripPosition;
+type StartPageTheme = import('../shared/types').StartPageTheme;
 type JaklynApi = import('../shared/types').JaklynApi;
 
 interface Window {
