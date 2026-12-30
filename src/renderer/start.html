@@ -2,8 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' 'self' file:; img-src 'self' data: https: http: file:; media-src 'self' file:; font-src 'self' data: file:;"
+    />
     <title>New Tab</title>
-    <style>
+    <style data-jaklyn-theme>
       :root {
         color-scheme: dark;
       }
@@ -169,28 +173,131 @@
         background: rgba(10, 11, 16, 0.45);
         z-index: -1;
       }
+
+      /* ---- Themes (selected by data-theme on <html>) ---- */
+      /* Classic: the original centered tile-grid look (default body styles). */
+      [data-theme="classic"] body {
+        background: radial-gradient(circle at 50% 30%, #2a2d36 0%, #16171b 70%);
+      }
+      [data-theme="classic"] #tip-footer {
+        margin-top: 20px;
+        font-size: 12px;
+        color: #8b90a0;
+      }
+      [data-theme="classic"] #jaklyn-hint {
+        margin: 0;
+        color: #8b90a0;
+        font-size: 13px;
+      }
+
+      /* Clean: flat black, low-center wordmark + wide white pill search. */
+      [data-theme="clean"] html {
+        background: #0b0c0e;
+      }
+      [data-theme="clean"] body {
+        background: #0b0c0e;
+        justify-content: flex-end;
+        padding-bottom: 18vh;
+      }
+      [data-theme="clean"] h1 {
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+      }
+      [data-theme="clean"] form {
+        width: min(640px, 80vw);
+      }
+      [data-theme="clean"] input {
+        background: #f2f2f2;
+        color: #14161a;
+        border: none;
+        padding: 16px 24px;
+        font-size: 15px;
+      }
+      [data-theme="clean"] input:focus {
+        border: none;
+        outline: 2px solid var(--accent, #7cc4ff);
+      }
+      [data-theme="clean"] input::placeholder {
+        color: #6b6f78;
+      }
+      [data-theme="clean"] #jaklyn-tip,
+      [data-theme="clean"] #jaklyn-hint {
+        color: #5b5f68;
+        font-size: 12px;
+      }
+      [data-theme="clean"] #tip-footer {
+        color: #5b5f68;
+        font-size: 12px;
+      }
+      [data-theme="clean"] .tile-icon {
+        background: #17181c;
+      }
+
+      /* Minimal: top-aligned, sparse. */
+      [data-theme="minimal"] body {
+        justify-content: flex-start;
+        padding-top: 14vh;
+        background: #14151a;
+      }
+      [data-theme="minimal"] #jaklyn-hint {
+        display: none;
+      }
+      [data-theme="minimal"] #tip-footer {
+        color: #8b90a0;
+        font-size: 12px;
+      }
     </style>
+    <script>
+      // Pre-paint theme + custom CSS (builder-check #2). Sets data-theme and
+      // inserts the custom stylesheet link before first paint so custom CSS
+      // is in the cascade from the start and wins at equal specificity.
+      (() => {
+        const params = new URLSearchParams(location.search);
+        const themes = ['clean', 'classic', 'minimal'];
+        const theme = themes.includes(params.get('theme') || '') ? params.get('theme') : 'clean';
+        document.documentElement.dataset.theme = theme;
+        const css = params.get('css');
+        if (css && /^file:/i.test(css)) {
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = css;
+          link.setAttribute('data-jaklyn-custom', '');
+          const themeStyle = document.querySelector('style[data-jaklyn-theme]');
+          if (themeStyle && themeStyle.parentNode) {
+            themeStyle.parentNode.insertBefore(link, themeStyle.nextSibling);
+          } else {
+            document.head.appendChild(link);
+          }
+        }
+      })();
+    </script>
   </head>
   <body>
-    <h1>Jaklyn<span>.</span></h1>
-    <form id="search">
-      <input id="q" autofocus placeholder="Search the web or enter an address" />
-    </form>
-    <!-- Rotating tip in the new tab footer (D13) -->
-    <div id="tip-footer" style="margin-top: 20px; font-size: 12px; color: #8b90a0;">
-      <div id="tip-text"></div>
-    </div>
-
-    <p>Ctrl+T new tab · Ctrl+W close tab · Ctrl+L address bar</p>
-    <div id="shortcuts" class="hidden">
-      <div id="shortcut-row"></div>
-      <form id="shortcut-form" class="hidden">
-        <input id="shortcut-name" maxlength="40" placeholder="Name" autocomplete="off" />
-        <input id="shortcut-url" placeholder="Address, e.g. youtube.com" autocomplete="off" />
-        <button type="submit">Save</button>
-        <button type="button" id="shortcut-remove" class="hidden">Remove</button>
-        <button type="button" id="shortcut-cancel">Cancel</button>
+    <div id="jaklyn-logo"><h1>Jaklyn<span>.</span></h1></div>
+    <div id="jaklyn-search">
+      <form id="search">
+        <input id="q" autofocus placeholder="Search the web or enter an address" />
       </form>
+      <p id="jaklyn-hint">Ctrl+T new tab · Ctrl+W close tab · Ctrl+L address bar</p>
+    </div>
+    <!-- Rotating tip in the new tab footer (D13) -->
+    <footer id="jaklyn-tip">
+      <div id="tip-footer">
+        <div id="tip-text"></div>
+      </div>
+    </footer>
+    <div id="jaklyn-shortcuts">
+      <div id="shortcuts" class="hidden">
+        <div id="shortcut-row"></div>
+        <form id="shortcut-form" class="hidden">
+          <input id="shortcut-name" maxlength="40" placeholder="Name" autocomplete="off" />
+          <input id="shortcut-url" placeholder="Address, e.g. youtube.com" autocomplete="off" />
+          <button type="submit">Save</button>
+          <button type="button" id="shortcut-remove" class="hidden">Remove</button>
+          <button type="button" id="shortcut-cancel">Cancel</button>
+        </form>
+      </div>
     </div>
     <script>
       const params = new URLSearchParams(location.search);

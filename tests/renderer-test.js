@@ -371,6 +371,35 @@ async function startPageWallpaperTest() {
   );
   imageDom.window.close();
   videoDom.window.close();
+
+  const themedDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?theme=minimal&css=file%3A%2F%2F%2Ftmp%2Fcustom.css',
+  });
+  const themedDoc = themedDom.window.document;
+  check('start page: theme param sets data-theme', themedDoc.documentElement.dataset.theme === 'minimal');
+  const customLink = themedDoc.querySelector('link[rel="stylesheet"][href*="custom.css"]');
+  check('start page: custom css link injected', !!customLink);
+  const themeStyle = themedDoc.querySelector('style[data-jaklyn-theme]');
+  check(
+    'start page: custom css after theme styles (DOM order)',
+    !!customLink && !!themeStyle && (themeStyle.compareDocumentPosition(customLink) & 4) !== 0,
+  );
+  check('start page: jaklyn block hooks exist',
+    !!themedDoc.getElementById('jaklyn-logo') &&
+    !!themedDoc.getElementById('jaklyn-search') &&
+    !!themedDoc.getElementById('jaklyn-shortcuts') &&
+    !!themedDoc.getElementById('jaklyn-tip') &&
+    !!themedDoc.getElementById('jaklyn-hint'));
+
+  const defaultDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html',
+  });
+  check('start page: theme defaults to clean', defaultDom.window.document.documentElement.dataset.theme === 'clean');
+  check('start page: no custom css without css param', !defaultDom.window.document.querySelector('link[rel="stylesheet"][href*="custom.css"], style[data-jaklyn-custom]'));
+  themedDom.window.close();
+  defaultDom.window.close();
 }
 
 async function storePanelTest() {

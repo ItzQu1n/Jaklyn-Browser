@@ -281,6 +281,7 @@ function createWindow(): AppWindow {
     getSearchUrl: () => searchEngineById(currentSettings().searchEngine).searchUrl,
     getStartPageQuery: () => {
       const wallpaperPath = settings?.wallpaperPath();
+      const cssPath = settings?.cssPath();
       return {
         accent: currentSettings().accentColor,
         search: searchEngineById(currentSettings().searchEngine).searchUrl,
@@ -291,6 +292,8 @@ function createWindow(): AppWindow {
           : '',
         // High-resolution favicon service, only when Google services are on.
         googleIcons: currentSettings().googleServices ? '1' : '0',
+        theme: currentSettings().startPageTheme,
+        css: cssPath ? pathToFileURL(cssPath).toString() : '',
       };
     },
     getChromeLayout: () => chromeLayout(),
