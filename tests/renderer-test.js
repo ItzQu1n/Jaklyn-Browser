@@ -750,6 +750,16 @@ async function settingsPanelTest() {
       settings = { ...settings, wallpaper: null };
       return Promise.resolve(settings);
     },
+    uploadStartPageCss: (name, data) => {
+      calls.push(['uploadStartPageCss', name, data.byteLength]);
+      settings = { ...settings, customCssName: name };
+      return Promise.resolve(settings);
+    },
+    removeStartPageCss: () => {
+      calls.push(['removeStartPageCss']);
+      settings = { ...settings, customCssName: null };
+      return Promise.resolve(settings);
+    },
     setOpenPanel: () => Promise.resolve(),
     openSetup: () => { calls.push(['openSetup']); return Promise.resolve(); },
   }));
@@ -832,6 +842,28 @@ async function settingsPanelTest() {
   doc.getElementById('remove-wallpaper').click();
   await tick();
   check('settings: remove wallpaper', calls.some((c) => c[0] === 'removeWallpaper'));
+
+  const themeSelect = doc.getElementById('start-theme');
+  check('settings: start page themes listed', [...themeSelect.options].map((o) => o.value).join(',') === 'clean,classic,minimal');
+  themeSelect.value = 'minimal';
+  themeSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: start page theme saved', calls.some((c) => c[0] === 'updateSettings' && c[1].startPageTheme === 'minimal'));
+
+  check('settings: remove css disabled without css', doc.getElementById('remove-start-css').disabled);
+  const cssUpload = doc.getElementById('start-css-upload');
+  const cssFile = new window.File([new Uint8Array([1, 2, 3, 4, 5])], 'mine.css');
+  if (!cssFile.arrayBuffer) cssFile.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3, 4, 5]).buffer);
+  Object.defineProperty(cssUpload, 'files', { value: [cssFile], configurable: true });
+  cssUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: css upload sent to main', calls.some((c) => c[0] === 'uploadStartPageCss' && c[1] === 'mine.css' && c[2] === 5));
+  check('settings: css name shown', doc.getElementById('start-css-name').textContent === 'mine.css');
+  check('settings: remove css enabled after upload', !doc.getElementById('remove-start-css').disabled);
+
+  doc.getElementById('remove-start-css').click();
+  await tick();
+  check('settings: remove start css', calls.some((c) => c[0] === 'removeStartPageCss'));
 
   const historyToggle = doc.getElementById('feature-history');
   historyToggle.checked = false;
