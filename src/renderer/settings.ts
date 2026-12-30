@@ -28,6 +28,7 @@
     toolbarPosition: 'top' as ToolbarPosition,
     tabStripPosition: 'top' as TabStripPosition,
     bookmarksDisplay: 'panel' as BookmarkDisplay,
+    startPageTheme: 'clean' as StartPageTheme,
   };
 
   let settings: Settings;
@@ -47,6 +48,11 @@
     wallpaperUpload: $<HTMLInputElement>('wallpaper-upload'),
     wallpaperName: $<HTMLSpanElement>('wallpaper-name'),
     removeWallpaper: $<HTMLButtonElement>('remove-wallpaper'),
+    startTheme: $<HTMLSelectElement>('start-theme'),
+    startCssUpload: $<HTMLInputElement>('start-css-upload'),
+    startCssName: $<HTMLSpanElement>('start-css-name'),
+    removeStartCss: $<HTMLButtonElement>('remove-start-css'),
+    startCssStatus: $<HTMLParagraphElement>('start-css-status'),
     searchEngine: $<HTMLSelectElement>('search-engine'),
     toolbarPosition: $<HTMLSelectElement>('toolbar-position'),
     tabStripPosition: $<HTMLSelectElement>('tab-strip-position'),
@@ -113,6 +119,9 @@
     els.removeFont.disabled = !settings.customFontName;
     els.wallpaperName.textContent = settings.wallpaper ?? 'No wallpaper';
     els.removeWallpaper.disabled = !settings.wallpaper;
+    els.startTheme.value = settings.startPageTheme;
+    els.startCssName.textContent = settings.customCssName ?? 'No custom CSS';
+    els.removeStartCss.disabled = !settings.customCssName;
     els.toolbarPosition.value = settings.toolbarPosition;
     els.tabStripPosition.value = settings.tabStripPosition;
     els.bookmarkDisplay.value = settings.bookmarksDisplay;
@@ -196,6 +205,41 @@
       settings = updated;
       render();
     });
+  });
+
+  els.startTheme.addEventListener('change', () =>
+    queueUpdate({ startPageTheme: els.startTheme.value as StartPageTheme }),
+  );
+
+  els.startCssUpload.addEventListener('change', () => {
+    const file = els.startCssUpload.files?.[0];
+    if (!file) return;
+    els.startCssStatus.textContent = '';
+    void file
+      .arrayBuffer()
+      .then((data) => api.uploadStartPageCss(file.name, data))
+      .then((updated) => {
+        settings = updated;
+        els.startCssUpload.value = '';
+        render();
+      })
+      .catch((error: Error) => {
+        els.startCssStatus.textContent = error.message;
+        els.startCssUpload.value = '';
+      });
+  });
+
+  els.removeStartCss.addEventListener('click', () => {
+    els.startCssStatus.textContent = '';
+    void api
+      .removeStartPageCss()
+      .then((updated) => {
+        settings = updated;
+        render();
+      })
+      .catch((error: Error) => {
+        els.startCssStatus.textContent = error.message;
+      });
   });
 
   els.reset.addEventListener('click', () => queueUpdate(DEFAULTS));

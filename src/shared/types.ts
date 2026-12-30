@@ -8,6 +8,9 @@ export const BOOKMARKS_BAR_HEIGHT = 30;
 
 export type BookmarkDisplay = 'panel' | 'bar' | 'both';
 
+/** Start page theme. 'clean' is the default, including on upgrade. */
+export type StartPageTheme = 'clean' | 'classic' | 'minimal';
+
 export type ToolbarPosition = 'top' | 'bottom';
 export type TabStripPosition = 'top' | 'left';
 
@@ -276,6 +279,10 @@ export interface Settings {
   sessionRestoreAsk: boolean;
   /** Manual shortcut tiles shown on the start page. */
   startShortcuts: StartShortcut[];
+  /** Start page theme (clean default, including for upgraded installs). */
+  startPageTheme: StartPageTheme;
+  /** Display name of the uploaded custom start-page CSS, or null. Stored file is always userData/start-page.css. */
+  customCssName: string | null;
 }
 
 export interface CustomFont {
@@ -423,6 +430,9 @@ export interface JaklynApi {
   removeCustomFont(): Promise<Settings>;
   uploadWallpaper(name: string, data: ArrayBuffer): Promise<Settings>;
   removeWallpaper(): Promise<Settings>;
+  /** Upload custom start-page CSS (CSS only; stored as userData/start-page.css). */
+  uploadStartPageCss(name: string, data: ArrayBuffer): Promise<Settings>;
+  removeStartPageCss(): Promise<Settings>;
   toggleFullscreen(): Promise<void>;
   setOpenPanel(panel: PanelMode): Promise<void>;
   /** Save the setup choices and relaunch the browser. */

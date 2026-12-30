@@ -221,6 +221,27 @@
         </div>
         <div class="hint">Images, GIFs and MP4/WebM videos. Shown on the new tab page.</div>
 
+        <h2 style="margin-top: 14px">Start page</h2>
+        <div class="row">
+          <label for="start-theme">Theme</label>
+          <select id="start-theme">
+            <option value="clean">Clean</option>
+            <option value="classic">Classic</option>
+            <option value="minimal">Minimal</option>
+          </select>
+        </div>
+        <div class="font-actions">
+          <label class="button" for="start-css-upload">Upload start page CSS…</label>
+          <input id="start-css-upload" type="file" accept=".css,text/css" />
+          <span id="start-css-name" class="font-name">No custom CSS</span>
+          <button id="remove-start-css" class="button" disabled>Remove</button>
+        </div>
+        <p id="start-css-status" class="status"></p>
+        <div class="hint">
+          Upload a .css file to restyle the new tab page on top of the theme. Hooks:
+          #jaklyn-logo, #jaklyn-search, #jaklyn-shortcuts, #jaklyn-tip, #jaklyn-hint.
+        </div>
+
         <button id="reset" class="button">Reset appearance</button>
       </section>
 
@@ -350,7 +371,7 @@
       <section data-tab-content="danger-zone">
         <h2>Danger Zone!!</h2>
         <p class="hint" style="color: #e06b6b;">
-          <strong>Fresh reset permanently deletes your settings, session, scroll positions, zoom levels, history, bookmarks, extensions, fonts and wallpapers, then relaunches Jaklyn.</strong> This cannot be undone.
+          <strong>Fresh reset permanently deletes your settings, session, scroll positions, zoom levels, history, bookmarks, extensions, fonts, wallpapers and start page CSS, then relaunches Jaklyn.</strong> This cannot be undone.
         </p>
         <div class="row">
           <button id="fresh-reset" class="button dangerous">Fresh reset</button>

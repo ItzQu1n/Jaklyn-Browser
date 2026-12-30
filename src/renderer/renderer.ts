@@ -618,6 +618,7 @@ function applySettings(values: Settings): void {
     'tabs-left',
     featureOn('verticalTabs') && values.tabStripPosition === 'left',
   );
+  document.body.classList.toggle('theme-clean', (values.startPageTheme ?? 'clean') === 'clean');
 
   els.bookmarkBtn.classList.toggle('hidden', !featureOn('bookmarks'));
   if (!featureOn('extensions')) els.extActions.replaceChildren();
