@@ -281,6 +281,7 @@ function createWindow(): AppWindow {
     getSearchUrl: () => searchEngineById(currentSettings().searchEngine).searchUrl,
     getStartPageQuery: () => {
       const wallpaperPath = settings?.wallpaperPath();
+      const cssPath = settings?.cssPath();
       return {
         accent: currentSettings().accentColor,
         search: searchEngineById(currentSettings().searchEngine).searchUrl,
@@ -291,6 +292,8 @@ function createWindow(): AppWindow {
           : '',
         // High-resolution favicon service, only when Google services are on.
         googleIcons: currentSettings().googleServices ? '1' : '0',
+        theme: currentSettings().startPageTheme,
+        css: cssPath ? pathToFileURL(cssPath).toString() : '',
       };
     },
     getChromeLayout: () => chromeLayout(),
@@ -730,6 +733,8 @@ function currentSettings(): Settings {
       features: DEFAULT_FEATURES,
       sessionRestoreAsk: false,
       startShortcuts: [],
+      startPageTheme: 'clean',
+      customCssName: null,
     }
   );
 }
@@ -1004,6 +1009,16 @@ function registerIpc(): void {
   });
   ipcMain.handle('settings:remove-wallpaper', () => {
     const values = settings?.removeWallpaper();
+    broadcastSettings();
+    return values;
+  });
+  ipcMain.handle('settings:upload-css', (_event, name: string, data: ArrayBuffer) => {
+    const values = settings?.saveCss(name, new Uint8Array(data));
+    broadcastSettings();
+    return values;
+  });
+  ipcMain.handle('settings:remove-css', () => {
+    const values = settings?.removeCss();
     broadcastSettings();
     return values;
   });

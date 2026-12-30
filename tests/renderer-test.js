@@ -128,6 +128,8 @@ async function chromeTest() {
   check('chrome: extension action opens popup', calls.some((c) => c[0] === 'openExtensionPopup' && c[1] === 'ext-1'));
   check('chrome: toolbar bottom layout applied', doc.body.classList.contains('toolbar-bottom'));
   check('chrome: left tab strip layout applied', doc.body.classList.contains('tabs-left'));
+  // chromeTest uses defaultSettings (no startPageTheme field) → defaults clean.
+  check('chrome: clean theme class applied by default', doc.body.classList.contains('theme-clean'));
 
   check('chrome: window title follows the active tab', doc.title === 'T');
 
@@ -371,6 +373,35 @@ async function startPageWallpaperTest() {
   );
   imageDom.window.close();
   videoDom.window.close();
+
+  const themedDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html?theme=minimal&css=file%3A%2F%2F%2Ftmp%2Fcustom.css',
+  });
+  const themedDoc = themedDom.window.document;
+  check('start page: theme param sets data-theme', themedDoc.documentElement.dataset.theme === 'minimal');
+  const customLink = themedDoc.querySelector('link[rel="stylesheet"][href*="custom.css"]');
+  check('start page: custom css link injected', !!customLink);
+  const themeStyle = themedDoc.querySelector('style[data-jaklyn-theme]');
+  check(
+    'start page: custom css after theme styles (DOM order)',
+    !!customLink && !!themeStyle && (themeStyle.compareDocumentPosition(customLink) & 4) !== 0,
+  );
+  check('start page: jaklyn block hooks exist',
+    !!themedDoc.getElementById('jaklyn-logo') &&
+    !!themedDoc.getElementById('jaklyn-search') &&
+    !!themedDoc.getElementById('jaklyn-shortcuts') &&
+    !!themedDoc.getElementById('jaklyn-tip') &&
+    !!themedDoc.getElementById('jaklyn-hint'));
+
+  const defaultDom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'file:///test/start.html',
+  });
+  check('start page: theme defaults to clean', defaultDom.window.document.documentElement.dataset.theme === 'clean');
+  check('start page: no custom css without css param', !defaultDom.window.document.querySelector('link[rel="stylesheet"][href*="custom.css"], style[data-jaklyn-custom]'));
+  themedDom.window.close();
+  defaultDom.window.close();
 }
 
 async function storePanelTest() {
@@ -721,6 +752,19 @@ async function settingsPanelTest() {
       settings = { ...settings, wallpaper: null };
       return Promise.resolve(settings);
     },
+    uploadStartPageCss: (name, data) => {
+      calls.push(['uploadStartPageCss', name, data.byteLength]);
+      if (!/\.css$/i.test(name)) {
+        return Promise.reject(new Error(`Unsupported start page CSS type: ${name.split('.').pop() || 'unknown'}`));
+      }
+      settings = { ...settings, customCssName: name };
+      return Promise.resolve(settings);
+    },
+    removeStartPageCss: () => {
+      calls.push(['removeStartPageCss']);
+      settings = { ...settings, customCssName: null };
+      return Promise.resolve(settings);
+    },
     setOpenPanel: () => Promise.resolve(),
     openSetup: () => { calls.push(['openSetup']); return Promise.resolve(); },
   }));
@@ -803,6 +847,39 @@ async function settingsPanelTest() {
   doc.getElementById('remove-wallpaper').click();
   await tick();
   check('settings: remove wallpaper', calls.some((c) => c[0] === 'removeWallpaper'));
+
+  const themeSelect = doc.getElementById('start-theme');
+  check('settings: start page themes listed', [...themeSelect.options].map((o) => o.value).join(',') === 'clean,classic,minimal');
+  themeSelect.value = 'minimal';
+  themeSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick(300);
+  check('settings: start page theme saved', calls.some((c) => c[0] === 'updateSettings' && c[1].startPageTheme === 'minimal'));
+
+  check('settings: remove css disabled without css', doc.getElementById('remove-start-css').disabled);
+  const cssUpload = doc.getElementById('start-css-upload');
+  const cssFile = new window.File([new Uint8Array([1, 2, 3, 4, 5])], 'mine.css');
+  if (!cssFile.arrayBuffer) cssFile.arrayBuffer = () => Promise.resolve(new Uint8Array([1, 2, 3, 4, 5]).buffer);
+  Object.defineProperty(cssUpload, 'files', { value: [cssFile], configurable: true });
+  cssUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: css upload sent to main', calls.some((c) => c[0] === 'uploadStartPageCss' && c[1] === 'mine.css' && c[2] === 5));
+  check('settings: css name shown', doc.getElementById('start-css-name').textContent === 'mine.css');
+  check('settings: remove css enabled after upload', !doc.getElementById('remove-start-css').disabled);
+
+  doc.getElementById('remove-start-css').click();
+  await tick();
+  check('settings: remove start css', calls.some((c) => c[0] === 'removeStartPageCss'));
+
+  // Rejected upload (non-.css): error surfaces in the status line, the file
+  // input is cleared for a retry, and no CSS becomes active.
+  const badCss = new window.File([new Uint8Array([1])], 'evil.txt');
+  if (!badCss.arrayBuffer) badCss.arrayBuffer = () => Promise.resolve(new Uint8Array([1]).buffer);
+  Object.defineProperty(cssUpload, 'files', { value: [badCss], configurable: true });
+  cssUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: css upload error shown', doc.getElementById('start-css-status').textContent.includes('Unsupported'));
+  check('settings: css input cleared after rejection', cssUpload.value === '');
+  check('settings: rejected css not active', doc.getElementById('start-css-name').textContent === 'No custom CSS');
 
   const historyToggle = doc.getElementById('feature-history');
   historyToggle.checked = false;
@@ -1008,6 +1085,30 @@ function settingsStoreTest() {
   }
   new SettingsStore().removeWallpaper();
   check('settings store: wallpaper removed', new SettingsStore().get().wallpaper === null);
+
+  check('settings store: start page theme defaults to clean', new SettingsStore().get().startPageTheme === 'clean');
+  check('settings store: customCssName defaults null', new SettingsStore().get().customCssName === null);
+  const themeStore = new SettingsStore();
+  themeStore.update({ startPageTheme: 'minimal' });
+  check('settings store: valid theme patch kept', themeStore.get().startPageTheme === 'minimal');
+  themeStore.update({ startPageTheme: 'neon' });
+  check('settings store: invalid theme patch ignored', themeStore.get().startPageTheme === 'minimal');
+  themeStore.saveCss('My Theme.CSS', new TextEncoder().encode('#jaklyn-search{color:red}'));
+  check('settings store: css saved with basename display name', themeStore.get().customCssName === 'My Theme.CSS');
+  check('settings store: cssPath resolves existing file', !!themeStore.cssPath() && themeStore.cssPath().endsWith('start-page.css'));
+  check('settings store: css content written', fs.readFileSync(themeStore.cssPath(), 'utf8').includes('#jaklyn-search'));
+  assertCssTypeRejected: {
+    let rejected = false;
+    try {
+      themeStore.saveCss('evil.txt', new Uint8Array([1]));
+    } catch {
+      rejected = true;
+    }
+    check('settings store: css type validated', rejected);
+  }
+  check('settings store: css persisted across restarts', new SettingsStore().get().customCssName === 'My Theme.CSS');
+  themeStore.removeCss();
+  check('settings store: removeCss clears name and file', themeStore.get().customCssName === null && themeStore.cssPath() === null);
   fs.rmSync(userData, { recursive: true, force: true });
 
   // An older settings.json without the new fields keeps the feature defaults.
@@ -1033,6 +1134,7 @@ function settingsStoreTest() {
       legacy.get().googleServices === true &&
       legacy.get().setupComplete === false,
   );
+  check('settings store: old settings file defaults theme to clean', legacy.get().startPageTheme === 'clean');
   fs.rmSync(legacyDir, { recursive: true, force: true });
 }
 
@@ -1094,6 +1196,9 @@ function preloadSafetyTest() {
   }
   const renderer = fs.readFileSync(path.join(root, 'dist/renderer/renderer.js'), 'utf8');
   check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
+  const preload = fs.readFileSync(path.join(root, 'dist/preload/preload.js'), 'utf8');
+  check('preload: uploadStartPageCss channel wired', preload.includes("settings:upload-css") && preload.includes('uploadStartPageCss'));
+  check('preload: removeStartPageCss channel wired', preload.includes("settings:remove-css") && preload.includes('removeStartPageCss'));
 }
 
 async function featureUiTest() {

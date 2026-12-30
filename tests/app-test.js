@@ -759,6 +759,88 @@ async function main() {
     (await chrome.executeJavaScript('getComputedStyle(document.getElementById("private-badge")).display')) === 'none',
   );
 
+  // Start page themes + custom CSS: theme param lands on <html>, custom CSS
+  // link applies its rules, removal restores the theme default.
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ startPageTheme: 'minimal' })");
+  await sleep(1500);
+  const themedStart = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const themedAttr = themedStart
+    ? await themedStart.webContents.executeJavaScript('document.documentElement.dataset.theme')
+    : 'none';
+  check('start page theme applied', themedAttr === 'minimal', String(themedAttr));
+
+  const cssBytes = new TextEncoder().encode('#jaklyn-search input{color:rgb(255,0,0)}').buffer;
+  await chrome.executeJavaScript(
+    `window.jaklyn.uploadStartPageCss('probe.css', new Uint8Array([${[...new Uint8Array(cssBytes)].join(',')}]).buffer)`,
+  );
+  await sleep(1500);
+  const cssLinkPresent = themedStart
+    ? await themedStart.webContents.executeJavaScript(
+        "!!document.querySelector('link[rel=\"stylesheet\"][href*=\"start-page.css\"]')",
+      )
+    : false;
+  check('custom css link present on start page', cssLinkPresent === true, String(cssLinkPresent));
+  const searchColor = themedStart
+    ? await themedStart.webContents.executeJavaScript(
+        "getComputedStyle(document.getElementById('q')).color",
+      )
+    : 'none';
+  check('custom css rule applied', searchColor === 'rgb(255, 0, 0)', String(searchColor));
+
+  // Custom CSS also applies in a private window (file:// link mechanism proof).
+  await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+  await sleep(1500);
+  const privateStart = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const privateColor = privateStart
+    ? await privateStart.webContents.executeJavaScript(
+        "getComputedStyle(document.getElementById('q')).color",
+      )
+    : 'none';
+  check('custom css applied in private window', privateColor === 'rgb(255, 0, 0)', String(privateColor));
+
+  // Video wallpaper + custom CSS together: the video layer must survive
+  // while custom rules are active (combo pinned per final review). Uses a
+  // real tiny mp4: garbage bytes make Chromium fire `error` and start.html
+  // removes the element by design.
+  const tinyMp4 = fs.readFileSync('/tmp/opencode/tiny.mp4');
+  await chrome.executeJavaScript(
+    `window.jaklyn.uploadWallpaper('combo.mp4', new Uint8Array([${[...tinyMp4].join(',')}]).buffer)`,
+  );
+  await sleep(2000);
+  const comboStart = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const comboState = comboStart
+    ? await comboStart.webContents.executeJavaScript(
+        "(() => { const v = document.querySelector('video.wallpaper'); const q = document.getElementById('q'); return JSON.stringify({ hasVideo: !!v, ready: v ? v.readyState : -1, color: q ? getComputedStyle(q).color : 'none' }); })()",
+      )
+    : '{"hasVideo":false,"ready":-1,"color":"none"}';
+  const combo = JSON.parse(String(comboState));
+  check('video wallpaper coexists with custom css', combo.hasVideo === true && combo.color === 'rgb(255, 0, 0)', String(comboState));
+  await chrome.executeJavaScript('window.jaklyn.removeWallpaper()');
+  await sleep(800);
+
+  await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
+  await sleep(1200);
+
+  await chrome.executeJavaScript('window.jaklyn.removeStartPageCss()');
+  await sleep(1500);
+  const startAfterRemove = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const colorAfterRemove = startAfterRemove
+    ? await startAfterRemove.webContents.executeJavaScript(
+        "getComputedStyle(document.getElementById('q')).color",
+      )
+    : 'none';
+  check('custom css removal restores theme default', colorAfterRemove !== 'rgb(255, 0, 0)', String(colorAfterRemove));
+  await chrome.executeJavaScript("window.jaklyn.updateSettings({ startPageTheme: 'clean' })");
+  await sleep(800);
+
   // Only one overlay is shown at a time: opening the menu replaces the extensions panel.
   await chrome.executeJavaScript("window.jaklyn.setOpenPanel('extensions')");
   await sleep(800);

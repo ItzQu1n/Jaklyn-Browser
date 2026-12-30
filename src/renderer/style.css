@@ -627,6 +627,25 @@ body.toolbar-bottom #toolbar {
   cursor: default;
 }
 
+/* Clean theme: pill chrome (shape only — insets unchanged). */
+body.theme-clean .tab {
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+body.theme-clean .group-pill {
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+body.theme-clean .nav-btn {
+  border-radius: 999px;
+}
+body.theme-clean.tabs-left .tab {
+  margin-bottom: 0;
+}
+body.theme-clean.tabs-left .group-pill {
+  margin-bottom: 0;
+}
+
 #address-form {
   flex: 1;
   min-width: 0;
