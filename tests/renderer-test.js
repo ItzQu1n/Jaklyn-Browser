@@ -754,6 +754,9 @@ async function settingsPanelTest() {
     },
     uploadStartPageCss: (name, data) => {
       calls.push(['uploadStartPageCss', name, data.byteLength]);
+      if (!/\.css$/i.test(name)) {
+        return Promise.reject(new Error(`Unsupported start page CSS type: ${name.split('.').pop() || 'unknown'}`));
+      }
       settings = { ...settings, customCssName: name };
       return Promise.resolve(settings);
     },
@@ -866,6 +869,17 @@ async function settingsPanelTest() {
   doc.getElementById('remove-start-css').click();
   await tick();
   check('settings: remove start css', calls.some((c) => c[0] === 'removeStartPageCss'));
+
+  // Rejected upload (non-.css): error surfaces in the status line, the file
+  // input is cleared for a retry, and no CSS becomes active.
+  const badCss = new window.File([new Uint8Array([1])], 'evil.txt');
+  if (!badCss.arrayBuffer) badCss.arrayBuffer = () => Promise.resolve(new Uint8Array([1]).buffer);
+  Object.defineProperty(cssUpload, 'files', { value: [badCss], configurable: true });
+  cssUpload.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+  check('settings: css upload error shown', doc.getElementById('start-css-status').textContent.includes('Unsupported'));
+  check('settings: css input cleared after rejection', cssUpload.value === '');
+  check('settings: rejected css not active', doc.getElementById('start-css-name').textContent === 'No custom CSS');
 
   const historyToggle = doc.getElementById('feature-history');
   historyToggle.checked = false;

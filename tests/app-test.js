@@ -801,6 +801,29 @@ async function main() {
       )
     : 'none';
   check('custom css applied in private window', privateColor === 'rgb(255, 0, 0)', String(privateColor));
+
+  // Video wallpaper + custom CSS together: the video layer must survive
+  // while custom rules are active (combo pinned per final review). Uses a
+  // real tiny mp4: garbage bytes make Chromium fire `error` and start.html
+  // removes the element by design.
+  const tinyMp4 = fs.readFileSync('/tmp/opencode/tiny.mp4');
+  await chrome.executeJavaScript(
+    `window.jaklyn.uploadWallpaper('combo.mp4', new Uint8Array([${[...tinyMp4].join(',')}]).buffer)`,
+  );
+  await sleep(2000);
+  const comboStart = win.contentView.children.find(
+    (v) => typeof v.webContents !== 'undefined' && v.webContents.getURL().includes('start.html'),
+  );
+  const comboState = comboStart
+    ? await comboStart.webContents.executeJavaScript(
+        "(() => { const v = document.querySelector('video.wallpaper'); const q = document.getElementById('q'); return JSON.stringify({ hasVideo: !!v, ready: v ? v.readyState : -1, color: q ? getComputedStyle(q).color : 'none' }); })()",
+      )
+    : '{"hasVideo":false,"ready":-1,"color":"none"}';
+  const combo = JSON.parse(String(comboState));
+  check('video wallpaper coexists with custom css', combo.hasVideo === true && combo.color === 'rgb(255, 0, 0)', String(comboState));
+  await chrome.executeJavaScript('window.jaklyn.removeWallpaper()');
+  await sleep(800);
+
   await chrome.executeJavaScript('window.jaklyn.togglePrivateMode()');
   await sleep(1200);
 
