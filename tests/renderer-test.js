@@ -1119,6 +1119,9 @@ function preloadSafetyTest() {
   }
   const renderer = fs.readFileSync(path.join(root, 'dist/renderer/renderer.js'), 'utf8');
   check('renderer: no CommonJS wrapper', !renderer.includes('__esModule'));
+  const preload = fs.readFileSync(path.join(root, 'dist/preload/preload.js'), 'utf8');
+  check('preload: uploadStartPageCss channel wired', preload.includes("settings:upload-css") && preload.includes('uploadStartPageCss'));
+  check('preload: removeStartPageCss channel wired', preload.includes("settings:remove-css") && preload.includes('removeStartPageCss'));
 }
 
 async function featureUiTest() {

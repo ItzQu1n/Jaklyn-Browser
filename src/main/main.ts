@@ -1009,6 +1009,16 @@ function registerIpc(): void {
     broadcastSettings();
     return values;
   });
+  ipcMain.handle('settings:upload-css', (_event, name: string, data: ArrayBuffer) => {
+    const values = settings?.saveCss(name, new Uint8Array(data));
+    broadcastSettings();
+    return values;
+  });
+  ipcMain.handle('settings:remove-css', () => {
+    const values = settings?.removeCss();
+    broadcastSettings();
+    return values;
+  });
 
   ipcMain.handle('window:toggle-fullscreen', (event) => {
     const state = windowFor(event.sender);

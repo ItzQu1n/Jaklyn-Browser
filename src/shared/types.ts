@@ -430,6 +430,9 @@ export interface JaklynApi {
   removeCustomFont(): Promise<Settings>;
   uploadWallpaper(name: string, data: ArrayBuffer): Promise<Settings>;
   removeWallpaper(): Promise<Settings>;
+  /** Upload custom start-page CSS (CSS only; stored as userData/start-page.css). */
+  uploadStartPageCss(name: string, data: ArrayBuffer): Promise<Settings>;
+  removeStartPageCss(): Promise<Settings>;
   toggleFullscreen(): Promise<void>;
   setOpenPanel(panel: PanelMode): Promise<void>;
   /** Save the setup choices and relaunch the browser. */
